@@ -180,6 +180,9 @@
                             <i data-lucide="folder-plus" class="w-4 h-4 text-brave-orange"></i>
                             <span class="hidden sm:inline">Nuova</span>
                         </button>
+                        <button onclick="mergeDefaultPlaylists()" class="p-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-300 hover:text-brave-orange transition" title="Ripristina/Aggiungi le playlist GDR predefinite">
+                            <i data-lucide="sparkles" class="w-4 h-4"></i>
+                        </button>
                         <button onclick="openRenamePlaylistModal()" class="p-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-300 hover:text-white transition" title="Rinomina Playlist attuale">
                             <i data-lucide="edit-3" class="w-4 h-4"></i>
                         </button>
@@ -484,31 +487,77 @@
             messagingSenderId: "370451261401",
             appId: "1:370451261401:web:68f6b36895cb24fb3e9bc8"
         };
+
+        const DEFAULT_RPG_PLAYLISTS = {
+            'taverna': {
+                id: 'taverna',
+                name: '🍺 Taverna',
+                tracks: [
+                    { id: 'roABNwbjZf4', title: 'Medieval Fantasy Tavern Music - Musica da Locanda', addedAt: Date.now() },
+                    { id: 'dd10inDdvJE', title: 'Cozy Inn & Bard Songs - Serata alla Locanda', addedAt: Date.now() }
+                ]
+            },
+            'combattimento': {
+                id: 'combattimento',
+                name: '⚔️ Combattimento',
+                tracks: [
+                    { id: 'pAgnJDJN4VA', title: 'Epic Battle Music - Scontro con i Mostri', addedAt: Date.now() },
+                    { id: 'l3sJ79C1Zyo', title: 'D&D Combat Music - Battaglia Tattica', addedAt: Date.now() }
+                ]
+            },
+            'boss': {
+                id: 'boss',
+                name: '🐉 Boss Fight',
+                tracks: [
+                    { id: '6q5-c2r235k', title: 'Epic Boss Battle Choir - Scontro Finale', addedAt: Date.now() }
+                ]
+            },
+            'calma': {
+                id: 'calma',
+                name: '🌿 Calma',
+                tracks: [
+                    { id: '77ZozI0rw7w', title: 'Peaceful Fantasy Village & Campfire - Riposo Lungo', addedAt: Date.now() },
+                    { id: 'bP9gMpl1gyQ', title: 'Relaxing Celtic Harp & Flute - Momento di Pace', addedAt: Date.now() }
+                ]
+            },
+            'esplorazione': {
+                id: 'esplorazione',
+                name: '🧭 Esplorazione',
+                tracks: [
+                    { id: 'xWtFO9kuRTU', title: 'Fantasy Forest & Adventure - Viaggio nelle Terre Selvagge', addedAt: Date.now() },
+                    { id: 'IvJQTWGP5Fg', title: 'Ancient Ruins & Mountain Pass - Esplorazione', addedAt: Date.now() }
+                ]
+            },
+            'investigazione': {
+                id: 'investigazione',
+                name: '🕯️ Investigazione',
+                tracks: [
+                    { id: 'CD-E-LDc384', title: 'Dark Dungeon & Mystery Ambience - Indagini e Segreti', addedAt: Date.now() },
+                    { id: 'S5v_A_1X6rM', title: 'Suspense & Intrigue Music - Enigmi e Cospirazioni', addedAt: Date.now() }
+                ]
+            },
+            'triste': {
+                id: 'triste',
+                name: '🥀 Triste',
+                tracks: [
+                    { id: '4Tr0otuiQuU', title: 'Sad Emotional Fantasy Piano & Strings - Addio / Lutto', addedAt: Date.now() },
+                    { id: 'k3zimSRKqNw', title: 'Melancholic Cello & Rain - Ricordi Perduti', addedAt: Date.now() }
+                ]
+            },
+            'ambientali': {
+                id: 'ambientali',
+                name: '🌧️ Effetti Ambientali',
+                tracks: [
+                    { id: 'mPZkdNFkNps', title: 'Pioggia e Tuoni nella Notte (Rain & Thunder Ambience)', addedAt: Date.now() },
+                    { id: 'L_LUpnjgPso', title: 'Fuoco da Campo Scoppiettante (Campfire Crackling)', addedAt: Date.now() },
+                    { id: 'Nep1qytq9JM', title: 'Vento Gelido e Tormenta (Blizzard Wind)', addedAt: Date.now() }
+                ]
+            }
+        };
+
         let appData = {
             activePlaylistId: 'taverna',
-            playlists: {
-                'taverna': {
-                    id: 'taverna',
-                    name: '🍺 Taverna & Villaggio',
-                    tracks: [
-                        { id: 'roABNwbjZf4', title: 'Medieval Fantasy Tavern Music - Musica da Locanda', addedAt: Date.now() }
-                    ]
-                },
-                'combattimento': {
-                    id: 'combattimento',
-                    name: '⚔️ Combattimento Epico',
-                    tracks: [
-                        { id: 'pAgnJDJN4VA', title: 'Epic Battle Music - Scontro con i Mostri', addedAt: Date.now() }
-                    ]
-                },
-                'mistero': {
-                    id: 'mistero',
-                    name: '🕯️ Dungeon & Mistero',
-                    tracks: [
-                        { id: 'CD-E-LDc384', title: 'Dark Dungeon Ambience - Esplorazione Sotterranei', addedAt: Date.now() }
-                    ]
-                }
-            }
+            playlists: JSON.parse(JSON.stringify(DEFAULT_RPG_PLAYLISTS))
         };
 
         let player = null;
@@ -793,6 +842,24 @@
             renderPlaylistsDropdown();
             renderTracks();
             showToast(`Playlist "${currentName}" eliminata.`);
+        }
+
+        function mergeDefaultPlaylists() {
+            let addedCount = 0;
+            Object.entries(DEFAULT_RPG_PLAYLISTS).forEach(([key, pl]) => {
+                if (!appData.playlists[key]) {
+                    appData.playlists[key] = JSON.parse(JSON.stringify(pl));
+                    addedCount++;
+                }
+            });
+            if (addedCount > 0) {
+                saveData();
+                renderPlaylistsDropdown();
+                renderTracks();
+                showToast(`Aggiunte ${addedCount} playlist GDR predefinite!`);
+            } else {
+                showToast("Tutte le playlist GDR base sono già presenti.");
+            }
         }
 
         // --- MODIFICA E RIORDINO BRANI ---
