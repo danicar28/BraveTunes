@@ -30,24 +30,58 @@
             }
         }
     </script>
+    <style>
+        /* Stile custom per barra di scorrimento e slider */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #121316; }
+        ::-webkit-scrollbar-thumb { background: #2e323d; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #FB542B; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
 </head>
-<body class="bg-brave-dark text-gray-100 font-sans antialiased min-h-screen flex flex-col selection:bg-brave-orange selection:text-white">
+<body class="bg-brave-dark text-gray-100 min-h-screen flex flex-col font-sans antialiased selection:bg-brave-orange selection:text-white">
 
-    <!-- Header / Navbar -->
-    <header class="border-b border-gray-800 bg-brave-card/80 backdrop-blur-md sticky top-0 z-30">
-        <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
+    <!-- Header -->
+    <header class="border-b border-gray-800/80 bg-brave-card/80 backdrop-blur-md sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-brave-orange to-pink-600 flex items-center justify-center shadow-lg shadow-brave-orange/20">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-brave-orange to-amber-500 flex items-center justify-center shadow-lg shadow-brave-orange/20">
                     <i data-lucide="music" class="w-5 h-5 text-white"></i>
                 </div>
                 <div>
-                    <h1 class="font-bold text-lg tracking-tight leading-none">BraveTunes</h1>
-                    <span class="text-xs text-gray-400">Personal Ad-Free Player</span>
+                    <h1 class="font-bold text-lg tracking-tight flex items-center gap-2">
+                        BraveTunes
+                        <span class="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-brave-orange/20 text-brave-orange font-semibold">GDR Soundboard</span>
+                    </h1>
+                    <p class="text-xs text-gray-400 hidden sm:block">Regia musicale senza pubblicità per sessioni di ruolo</p>
                 </div>
             </div>
 
-            <!-- Azioni Backup / Ripristino -->
+            <!-- Azioni Backup / Ripristino & Cloud Sync -->
             <div class="flex items-center gap-2">
+                <!-- Pulsante Login / Stato Account Google -->
+                <button id="google-auth-btn" onclick="handleAuthClick()" class="p-2.5 rounded-xl bg-white hover:bg-gray-100 text-gray-900 font-medium transition flex items-center gap-2 text-sm shadow-sm">
+                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24">
+                        <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+                        <path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.1.74-2.51 1.18-4.22 1.18-3.25 0-6-2.19-6.98-5.14H1.01v3.14C3.05 21.2 7.24 24 12 24Z"/>
+                        <path fill="#FBBC05" d="M5.02 14.03c-.25-.74-.39-1.54-.39-2.36 0-.82.14-1.62.39-2.36V6.17H1.01C.37 7.45 0 8.88 0 10.39s.37 2.94 1.01 4.22l4.01-3.14v2.56Z"/>
+                        <path fill="#EA4335" d="M12 4.75c1.79 0 3.41.62 4.68 1.82l3.51-3.51C18.07 1.19 15.3 0 12 0 7.24 0 3.05 2.8 1.01 6.86l4.01 3.14c.98-2.95 3.73-5.25 6.98-5.25Z"/>
+                    </svg>
+                    <span id="auth-btn-text" class="hidden sm:inline">Accedi con Google</span>
+                </button>
+                <div id="user-profile-pill" class="hidden items-center gap-2 bg-gray-800/90 border border-gray-700 px-2.5 py-1.5 rounded-xl">
+                    <img id="user-avatar" src="" alt="Avatar" class="w-6 h-6 rounded-full object-cover">
+                    <span id="user-name" class="text-xs font-medium text-gray-200 hidden md:inline max-w-[110px] truncate">Utente</span>
+                    <span id="sync-indicator" class="w-2 h-2 rounded-full bg-emerald-400" title="Sincronizzato nel Cloud"></span>
+                    <button onclick="logoutGoogle()" title="Disconnetti" class="text-gray-400 hover:text-red-400 ml-1 transition">
+                        <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+                <button onclick="showToast('💡 Per zero pubblicità su GitHub: clicca sul Leone di Brave -> Controlli avanzati -> Blocca tracker e annunci: Aggressivo')" title="Info Anti-Pubblicità Brave" class="p-2.5 rounded-xl bg-brave-orange/15 hover:bg-brave-orange/25 text-brave-orange transition flex items-center gap-1.5 text-sm">
+                    <i data-lucide="shield-check" class="w-4 h-4"></i>
+                    <span class="hidden md:inline">Scudo Brave</span>
+                </button>
                 <button onclick="exportData()" title="Esporta Playlist (JSON)" class="p-2.5 rounded-xl bg-gray-800/80 hover:bg-gray-700 text-gray-300 transition flex items-center gap-2 text-sm">
                     <i data-lucide="download" class="w-4 h-4"></i>
                     <span class="hidden sm:inline">Backup</span>
@@ -65,10 +99,10 @@
     <div id="toast-container" class="fixed bottom-24 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
     <!-- Contenuto Principale -->
-    <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 pb-32">
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6 grid grid-cols-1 md:grid-cols-12 gap-6 pb-32">
         
         <!-- Colonna Sinistra: Player Video/Audio & Aggiunta Brani -->
-        <div class="lg:col-span-5 flex flex-col gap-6">
+        <div class="md:col-span-5 flex flex-col gap-6">
             
             <!-- Box Player YouTube -->
             <div class="bg-brave-card rounded-2xl p-4 border border-gray-800 shadow-xl">
@@ -76,41 +110,24 @@
                     <!-- Placeholder quando nessun video è in riproduzione -->
                     <div id="player-placeholder" class="absolute inset-0 flex flex-col items-center justify-center text-gray-500 p-4 text-center">
                         <i data-lucide="disc-3" class="w-12 h-12 mb-2 opacity-50"></i>
-                        <p class="text-sm">Seleziona un brano dalla playlist o aggiungine uno nuovo</p>
-                    </div>
-                    <!-- Banner Fallback se aperto in locale (file://) e bloccato da YouTube -->
-                    <div id="player-error-fallback" class="hidden absolute inset-0 bg-brave-card/95 flex flex-col items-center justify-center p-4 text-center z-20">
-                        <i data-lucide="server" class="w-8 h-8 text-brave-orange mb-1.5"></i>
-                        <h4 class="text-sm font-bold text-white mb-1">Apri tramite Server Locale (1 comando)</h4>
-                        <p class="text-[11px] text-gray-300 mb-2 max-w-xs">YouTube blocca i player su <code>file://</code>. Apri il terminale nella cartella del file e incolla:</p>
-                        <div class="flex items-center gap-1.5 bg-brave-dark border border-gray-700 rounded-lg px-2.5 py-1.5 mb-2.5">
-                            <code class="text-[11px] text-brave-orange font-mono">python -m http.server 8000</code>
-                            <button onclick="copyServerCmd()" class="text-gray-400 hover:text-white p-1" title="Copia comando">
-                                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
-                            </button>
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <a href="http://localhost:8000/bravetunes.html" class="px-3 py-1.5 rounded-lg bg-brave-orange hover:bg-orange-600 text-white text-xs font-semibold transition">
-                                Vai a localhost:8000
-                            </a>
-                            <a id="external-yt-link" href="#" target="_blank" class="px-3 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-200 text-xs font-medium transition">
-                                Apri su YouTube
-                            </a>
-                        </div>
+                        <p class="text-sm">Seleziona un brano dalla playlist per avviare la riproduzione senza pubblicità su Brave</p>
                     </div>
                     <!-- Contenitore IFrame API di YouTube -->
                     <div id="youtube-player" class="w-full h-full"></div>
                 </div>
 
-                <!-- Info Brano in Riproduzione -->
-                <div class="mt-4">
-                    <div class="flex items-start justify-between gap-2">
-                        <div class="overflow-hidden">
-                            <h2 id="current-track-title" class="font-semibold text-base truncate text-white">Nessun brano attivo</h2>
-                            <p id="current-playlist-badge" class="text-xs text-brave-orange font-medium mt-0.5">Pronto per la riproduzione</p>
-                        </div>
-                        <button id="toggle-video-btn" onclick="toggleVideoVisibility()" class="p-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 text-xs flex items-center gap-1.5 shrink-0 transition" title="Mostra/Nascondi Video">
-                            <i data-lucide="eye-off" class="w-4 h-4" id="eye-icon"></i>
+                <!-- Info Brano in Riproduzione & Toggle Solo Audio -->
+                <div class="mt-4 flex items-center justify-between gap-2">
+                    <div class="overflow-hidden">
+                        <h2 id="current-track-title" class="font-semibold text-base truncate text-white">Nessun brano attivo</h2>
+                        <p id="current-playlist-badge" class="text-xs text-brave-orange font-medium mt-0.5 truncate">Pronto per la riproduzione</p>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <a id="external-yt-link" href="#" target="_blank" class="hidden px-2.5 py-1.5 rounded-lg bg-brave-orange/20 text-brave-orange hover:bg-brave-orange/30 text-xs font-medium transition">
+                            Apri su YT
+                        </a>
+                        <button id="toggle-video-btn" onclick="toggleVideoVisibility()" class="px-3 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 text-xs flex items-center gap-1.5 transition" title="Mostra/Nascondi Video">
+                            <i data-lucide="eye-off" class="w-3.5 h-3.5" id="eye-icon"></i>
                             <span id="eye-text">Solo Audio</span>
                         </button>
                     </div>
@@ -146,7 +163,7 @@
         </div>
 
         <!-- Colonna Destra: Gestione Playlist & Lista Brani -->
-        <div class="lg:col-span-7 flex flex-col gap-4">
+        <div class="md:col-span-7 flex flex-col gap-4">
             
             <!-- Selettore Playlist & Creazione Nuova -->
             <div class="bg-brave-card rounded-2xl p-4 border border-gray-800 flex flex-col gap-3">
@@ -291,10 +308,182 @@
         </div>
     </div>
 
+    <!-- Script Firebase SDK (Auth + Firestore) -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Esponiamo le utility cloud a window per integrarle con il player
+        window.cloudSync = {
+            app: null,
+            auth: null,
+            db: null,
+            user: null,
+            unsubscribeSnapshot: null,
+            appId: typeof __app_id !== 'undefined' ? __app_id : 'bravetunes-rpg'
+        };
+
+        window.initFirebaseFromConfig = async function(configObj) {
+            try {
+                if (!configObj || !configObj.apiKey) return false;
+                window.cloudSync.app = initializeApp(configObj);
+                window.cloudSync.auth = getAuth(window.cloudSync.app);
+                window.cloudSync.db = getFirestore(window.cloudSync.app);
+
+                // Se presente un token custom nell'ambiente, eseguiamo prima il login con quello
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(window.cloudSync.auth, __initial_auth_token);
+                }
+
+                onAuthStateChanged(window.cloudSync.auth, (user) => {
+                    window.cloudSync.user = user;
+                    updateAuthUI(user);
+                    if (user) {
+                        startCloudListener(user);
+                    } else if (window.cloudSync.unsubscribeSnapshot) {
+                        window.cloudSync.unsubscribeSnapshot();
+                        window.cloudSync.unsubscribeSnapshot = null;
+                    }
+                });
+                return true;
+            } catch (err) {
+                console.error("Errore inizializzazione Firebase:", err);
+                showToast("Configurazione Firebase non valida. Controlla il JSON.", "error");
+                return false;
+            }
+        };
+
+        function startCloudListener(user) {
+            if (!user || !window.cloudSync.db) return;
+            // Percorso stretto richiesto per i dati privati dell'utente
+            const userDocRef = doc(window.cloudSync.db, 'artifacts', window.cloudSync.appId, 'users', user.uid, 'settings', 'playlistsData');
+
+            if (window.cloudSync.unsubscribeSnapshot) {
+                window.cloudSync.unsubscribeSnapshot();
+            }
+
+            window.cloudSync.unsubscribeSnapshot = onSnapshot(userDocRef, (docSnap) => {
+                if (docSnap.exists()) {
+                    const remoteData = docSnap.data();
+                    if (remoteData && remoteData.playlists) {
+                        appData = {
+                            activePlaylistId: remoteData.activePlaylistId || Object.keys(remoteData.playlists)[0],
+                            playlists: remoteData.playlists
+                        };
+                        renderPlaylistsDropdown();
+                        renderTracks();
+                        setSyncStatus('synced');
+                    }
+                } else {
+                    // Primo accesso: carica nel cloud le playlist attualmente in sessione
+                    window.saveToCloud();
+                }
+            }, (error) => {
+                console.error("Errore sincronizzazione Firestore:", error);
+                setSyncStatus('error');
+                showToast("Errore di permessi Firestore. Verifica le regole del database.", "error");
+            });
+        }
+
+        window.saveToCloud = async function() {
+            const user = window.cloudSync.user;
+            if (!user || !window.cloudSync.db) return;
+            try {
+                setSyncStatus('syncing');
+                const userDocRef = doc(window.cloudSync.db, 'artifacts', window.cloudSync.appId, 'users', user.uid, 'settings', 'playlistsData');
+                await setDoc(userDocRef, {
+                    activePlaylistId: appData.activePlaylistId,
+                    playlists: appData.playlists,
+                    updatedAt: Date.now()
+                });
+                setSyncStatus('synced');
+            } catch (e) {
+                console.error("Errore salvataggio cloud:", e);
+                setSyncStatus('error');
+                showToast("Impossibile salvare nel cloud.", "error");
+            }
+        };
+
+        window.loginWithGoogle = async function() {
+            if (!window.cloudSync.auth) {
+                showToast("Servizio di autenticazione non pronto. Ricarica la pagina.", "error");
+                return;
+            }
+            try {
+                const provider = new GoogleAuthProvider();
+                await signInWithPopup(window.cloudSync.auth, provider);
+                showToast("Accesso con Google effettuato! Playlist sincronizzate.");
+            } catch (error) {
+                console.error("Errore login Google:", error);
+                if (error.code === 'auth/unauthorized-domain') {
+                    showToast("Aggiungi il tuo dominio GitHub tra i domini autorizzati in Firebase Auth!", "error");
+                } else {
+                    showToast("Accesso annullato o bloccato dal browser.", "error");
+                }
+            }
+        };
+
+        window.logoutGoogle = async function() {
+            if (!window.cloudSync.auth) return;
+            await signOut(window.cloudSync.auth);
+            showToast("Disconnesso dall'account Google.");
+        };
+
+        function setSyncStatus(state) {
+            const dot = document.getElementById('sync-indicator');
+            if (!dot) return;
+            if (state === 'syncing') {
+                dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+                dot.title = 'Salvataggio in corso...';
+            } else if (state === 'error') {
+                dot.className = 'w-2 h-2 rounded-full bg-red-500';
+                dot.title = 'Errore sincronizzazione';
+            } else {
+                dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+                dot.title = 'Sincronizzato nel Cloud';
+            }
+        }
+
+        function updateAuthUI(user) {
+            const loginBtn = document.getElementById('google-auth-btn');
+            const profilePill = document.getElementById('user-profile-pill');
+            if (user) {
+                loginBtn.classList.add('hidden');
+                profilePill.classList.remove('hidden');
+                profilePill.classList.add('flex');
+                document.getElementById('user-name').textContent = user.displayName || user.email || 'Master';
+                document.getElementById('user-avatar').src = user.photoURL || 'https://placehold.co/64x64/FB542B/ffffff?text=GM';
+            } else {
+                loginBtn.classList.remove('hidden');
+                profilePill.classList.add('hidden');
+                profilePill.classList.remove('flex');
+            }
+        }
+
+        // Avvio automatico se l'utente ha già inserito la configurazione (o se fornita dall'ambiente)
+        window.addEventListener('DOMContentLoaded', () => {
+            if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+                try {
+                    window.initFirebaseFromConfig(JSON.parse(__firebase_config));
+                } catch (e) {}
+            } else if (window.savedFirebaseConfig) {
+                window.initFirebaseFromConfig(window.savedFirebaseConfig);
+            }
+        });
+    </script>
+
     <!-- Script Logica Applicativa & YouTube IFrame API -->
     <script>
-        // --- STATO DELL'APPLICAZIONE ---
-        const STORAGE_KEY = 'bravetunes_rpg_v2';
+        // --- STATO DELL'APPLICAZIONE (In-Memory + Cloud Sync Firebase predefinito) ---
+        window.savedFirebaseConfig = {
+            apiKey: "AIzaSyC_fdN-IJQsPOHIAwO4hIlP4z0JIwu6nOs",
+            authDomain: "bravetunes-ccc55.firebaseapp.com",
+            projectId: "bravetunes-ccc55",
+            storageBucket: "bravetunes-ccc55.firebasestorage.app",
+            messagingSenderId: "370451261401",
+            appId: "1:370451261401:web:68f6b36895cb24fb3e9bc8"
+        };
         let appData = {
             activePlaylistId: 'taverna',
             playlists: {
@@ -332,11 +521,18 @@
 
         // --- INIZIALIZZAZIONE ---
         window.addEventListener('DOMContentLoaded', () => {
-            loadData();
             renderPlaylistsDropdown();
             renderTracks();
             lucide.createIcons();
             loadYouTubeAPI();
+
+            // Scorciatoia da tastiera: Barra Spaziatrice per Play/Pausa rapido durante le sessioni GDR
+            window.addEventListener('keydown', (e) => {
+                if (e.code === 'Space' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
+                    e.preventDefault();
+                    togglePlayPause();
+                }
+            });
         });
 
         // Carica l'API asincrona di YouTube
@@ -384,7 +580,7 @@
             const icon = document.getElementById('play-pause-icon');
             if (event.data === YT.PlayerState.PLAYING) {
                 document.getElementById('player-placeholder').classList.add('hidden');
-                document.getElementById('player-error-fallback').classList.add('hidden');
+                document.getElementById('external-yt-link').classList.add('hidden');
                 icon.setAttribute('data-lucide', 'pause');
                 lucide.createIcons();
             } else if (event.data === YT.PlayerState.PAUSED) {
@@ -402,34 +598,26 @@
         }
 
         function onPlayerError(event) {
-            // Codice 153 / 101 / 150 = Errore configurazione / restrizione embed (spesso dovuto a file://)
             const playlist = appData.playlists[appData.activePlaylistId];
             const track = playlist && playlist.tracks[currentTrackIndex];
             if (track) {
-                document.getElementById('external-yt-link').href = `https://www.youtube.com/watch?v=${track.id}`;
-                document.getElementById('player-error-fallback').classList.remove('hidden');
-                lucide.createIcons();
+                const extLink = document.getElementById('external-yt-link');
+                extLink.href = `https://www.youtube.com/watch?v=${track.id}`;
+                extLink.classList.remove('hidden');
             }
-            showToast("YouTube richiede un server locale (http://) per il player integrato. Usa il tasto nel riquadro o avvia un server locale.", "error");
+            showToast("Errore nella riproduzione del video (potrebbe non consentire l'embed).", "error");
         }
 
-        // --- GESTIONE DATI (LOCALSTORAGE) ---
-        function loadData() {
-            try {
-                const saved = localStorage.getItem(STORAGE_KEY);
-                if (saved) {
-                    appData = JSON.parse(saved);
-                }
-            } catch (e) {
-                console.error("Errore nel caricamento dati:", e);
-            }
-        }
-
+        // --- GESTIONE SALVATAGGIO CLOUD & GOOGLE ---
         function saveData() {
-            try {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
-            } catch (e) {
-                showToast("Errore nel salvataggio locale", "error");
+            if (window.cloudSync && window.cloudSync.user && window.saveToCloud) {
+                window.saveToCloud();
+            }
+        }
+
+        function handleAuthClick() {
+            if (window.loginWithGoogle) {
+                window.loginWithGoogle();
             }
         }
 
@@ -494,6 +682,7 @@
         function renderPlaylistsDropdown() {
             const select = document.getElementById('playlist-selector');
             const quickBar = document.getElementById('quick-scene-bar');
+            if (!select || !quickBar) return;
             select.innerHTML = '';
             quickBar.innerHTML = '';
 
@@ -912,16 +1101,6 @@
         }
 
         // --- NOTIFICHE TOAST ---
-        function copyServerCmd() {
-            const tempInput = document.createElement('input');
-            tempInput.value = 'python -m http.server 8000';
-            document.body.appendChild(tempInput);
-            tempInput.select();
-            document.execCommand('copy');
-            document.body.removeChild(tempInput);
-            showToast("Comando copiato! Incollalo nel terminale nella cartella del file.");
-        }
-
         function showToast(message, type = "info") {
             const container = document.getElementById('toast-container');
             const toast = document.createElement('div');
