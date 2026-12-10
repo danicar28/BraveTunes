@@ -96,14 +96,14 @@
     </header>
 
     <!-- Notifica Toast personalizzata (sostituisce alert) -->
-    <div id="toast-container" class="fixed bottom-24 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+    <div id="toast-container" class="fixed bottom-28 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
     <!-- Contenuto Principale -->
     <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6 grid grid-cols-1 md:grid-cols-12 gap-6 pb-32">
-        
+
         <!-- Colonna Sinistra: Player Video/Audio & Aggiunta Brani -->
         <div class="md:col-span-5 flex flex-col gap-6">
-            
+
             <!-- Box Player YouTube -->
             <div class="bg-brave-card rounded-2xl p-4 border border-gray-800 shadow-xl">
                 <div class="relative w-full aspect-video bg-black rounded-xl overflow-hidden shadow-inner">
@@ -114,16 +114,31 @@
                     </div>
                     <!-- Contenitore IFrame API di YouTube -->
                     <div id="youtube-player" class="w-full h-full"></div>
+                    <!-- Copertura "Solo Audio": il video continua a girare sotto, qui si vede il brano -->
+                    <div id="audio-overlay" class="hidden absolute inset-0 z-10 bg-gradient-to-br from-brave-hover via-brave-card to-black flex-col items-center justify-center gap-3 p-4 text-center">
+                        <i data-lucide="disc-3" id="audio-disc" class="w-14 h-14 text-brave-orange"></i>
+                        <p id="audio-overlay-title" class="text-sm font-medium text-gray-200 line-clamp-2 max-w-full">Nessun brano attivo</p>
+                        <p class="text-[11px] uppercase tracking-widest text-gray-500">Modalità solo audio</p>
+                    </div>
+                </div>
+
+                <!-- Barra di avanzamento del brano (sempre visibile, anche in "Solo Audio") -->
+                <div class="mt-3 flex items-center gap-2.5 text-[11px] text-gray-400">
+                    <span id="card-time-current" class="w-9 text-right font-mono">0:00</span>
+                    <input type="range" id="card-progress-bar" value="0" min="0" max="100" step="0.1"
+                        oninput="onSeekInput(this.value)" onchange="seekTrack(this.value)"
+                        class="flex-1 h-1.5 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-brave-orange">
+                    <span id="card-time-total" class="w-9 font-mono">0:00</span>
                 </div>
 
                 <!-- Info Brano in Riproduzione & Toggle Solo Audio -->
-                <div class="mt-4 flex items-center justify-between gap-2">
+                <div class="mt-3 flex items-center justify-between gap-2">
                     <div class="overflow-hidden">
                         <h2 id="current-track-title" class="font-semibold text-base truncate text-white">Nessun brano attivo</h2>
                         <p id="current-playlist-badge" class="text-xs text-brave-orange font-medium mt-0.5 truncate">Pronto per la riproduzione</p>
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">
-                        <a id="external-yt-link" href="#" target="_blank" class="hidden px-2.5 py-1.5 rounded-lg bg-brave-orange/20 text-brave-orange hover:bg-brave-orange/30 text-xs font-medium transition">
+                        <a id="external-yt-link" href="#" target="_blank" rel="noopener noreferrer" class="hidden px-2.5 py-1.5 rounded-lg bg-brave-orange/20 text-brave-orange hover:bg-brave-orange/30 text-xs font-medium transition">
                             Apri su YT
                         </a>
                         <button id="toggle-video-btn" onclick="toggleVideoVisibility()" class="px-3 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 text-xs flex items-center gap-1.5 transition" title="Mostra/Nascondi Video">
@@ -140,17 +155,17 @@
                     <i data-lucide="plus-circle" class="w-4 h-4 text-brave-orange"></i>
                     Aggiungi Musica da YouTube
                 </h3>
-                
+
                 <form onsubmit="handleAddTrack(event)" class="flex flex-col gap-3">
                     <div>
-                        <label class="block text-xs text-gray-400 mb-1">Link YouTube (Video o YouTube Music)</label>
-                        <input type="text" id="track-url" required placeholder="https://www.youtube.com/watch?v=..." 
-                            class="w-full bg-brave-dark border border-gray-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-brave-orange transition">
+                        <label class="block text-xs text-gray-400 mb-1">Link YouTube (uno o più, uno per riga)</label>
+                        <textarea id="track-url" required rows="2" placeholder="https://www.youtube.com/watch?v=..."
+                            class="w-full bg-brave-dark border border-gray-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-brave-orange transition resize-y"></textarea>
                     </div>
-                    
+
                     <div>
-                        <label class="block text-xs text-gray-400 mb-1">Titolo Personalizzato (Opzionale - auto-rilevato se vuoto)</label>
-                        <input type="text" id="track-title" placeholder="Es. Lo-Fi Beats per studiare" 
+                        <label class="block text-xs text-gray-400 mb-1">Titolo Personalizzato (Opzionale, solo per un singolo link)</label>
+                        <input type="text" id="track-title" placeholder="Es. Lo-Fi Beats per studiare"
                             class="w-full bg-brave-dark border border-gray-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-brave-orange transition">
                     </div>
 
@@ -164,13 +179,13 @@
 
         <!-- Colonna Destra: Gestione Playlist & Lista Brani -->
         <div class="md:col-span-7 flex flex-col gap-4">
-            
+
             <!-- Selettore Playlist & Creazione Nuova -->
             <div class="bg-brave-card rounded-2xl p-4 border border-gray-800 flex flex-col gap-3">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div class="flex items-center gap-2 flex-1 min-w-[200px]">
                         <i data-lucide="swords" class="w-5 h-5 text-brave-orange shrink-0"></i>
-                        <select id="playlist-selector" onchange="switchPlaylist(this.value)" 
+                        <select id="playlist-selector" onchange="switchPlaylist(this.value)"
                             class="bg-brave-dark border border-gray-700 text-white text-sm rounded-xl px-3 py-2 focus:outline-none focus:border-brave-orange flex-1 font-medium cursor-pointer">
                         </select>
                     </div>
@@ -180,7 +195,7 @@
                             <i data-lucide="folder-plus" class="w-4 h-4 text-brave-orange"></i>
                             <span class="hidden sm:inline">Nuova</span>
                         </button>
-                        <button onclick="mergeDefaultPlaylists()" class="p-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-300 hover:text-brave-orange transition" title="Ripristina/Aggiungi le playlist GDR predefinite">
+                        <button onclick="restoreDefaultPlaylists()" class="p-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-300 hover:text-brave-orange transition" title="Ripristina le playlist GDR predefinite eliminate">
                             <i data-lucide="sparkles" class="w-4 h-4"></i>
                         </button>
                         <button onclick="openRenamePlaylistModal()" class="p-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-300 hover:text-white transition" title="Rinomina Playlist attuale">
@@ -192,10 +207,9 @@
                     </div>
                 </div>
 
-                <!-- Cambio Scena Rapido (Pills per le playlist GDR) -->
-                <div class="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar" id="quick-scene-bar">
-                    <!-- I pulsanti rapidi delle playlist verranno generati qui -->
-                </div>
+                <!-- Cambio Scena Rapido: categorie + sottocategorie -->
+                <div class="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar" id="category-bar"></div>
+                <div class="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar" id="sub-bar"></div>
             </div>
 
             <!-- Lista Brani della Playlist Attiva -->
@@ -217,6 +231,9 @@
                     </div>
                 </div>
 
+                <!-- Idee di ricerca per ampliare la playlist (solo playlist predefinite) -->
+                <div id="suggestions-box" class="hidden border-b border-gray-800 px-5 py-2.5 bg-gray-900/20"></div>
+
                 <!-- Contenitore Scrollabile dei Brani -->
                 <div id="tracks-list" class="divide-y divide-gray-800/60 overflow-y-auto max-h-[500px] flex-1">
                     <!-- I brani verranno iniettati qui via JS -->
@@ -231,7 +248,8 @@
             <!-- Barra di avanzamento -->
             <div class="flex items-center gap-3 text-xs text-gray-400">
                 <span id="time-current" class="w-10 text-right font-mono">0:00</span>
-                <input type="range" id="progress-bar" value="0" min="0" max="100" step="1" onchange="seekTrack(this.value)"
+                <input type="range" id="progress-bar" value="0" min="0" max="100" step="0.1"
+                    oninput="onSeekInput(this.value)" onchange="seekTrack(this.value)"
                     class="flex-1 h-1.5 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-brave-orange">
                 <span id="time-total" class="w-10 font-mono">0:00</span>
             </div>
@@ -247,7 +265,7 @@
                         <i data-lucide="skip-back" class="w-5 h-5"></i>
                     </button>
                     <button onclick="togglePlayPause()" id="play-pause-btn" class="w-11 h-11 rounded-full bg-brave-orange hover:bg-orange-600 text-white flex items-center justify-center shadow-lg shadow-brave-orange/30 transition transform active:scale-95">
-                        <i data-lucide="play" class="w-5 h-5 fill-current ml-0.5" id="play-pause-icon"></i>
+                        <i data-lucide="play" class="w-5 h-5 fill-current ml-0.5"></i>
                     </button>
                     <button onclick="nextTrack()" class="p-2 text-gray-300 hover:text-white transition">
                         <i data-lucide="skip-forward" class="w-5 h-5"></i>
@@ -269,8 +287,11 @@
         <div class="bg-brave-card border border-gray-700 rounded-2xl max-w-sm w-full p-6 shadow-2xl">
             <h3 class="text-lg font-bold mb-1">Nuova Scena / Playlist</h3>
             <p class="text-xs text-gray-400 mb-4">Crea una raccolta per un'atmosfera specifica della tua campagna.</p>
-            <input type="text" id="new-playlist-name" placeholder="Es. Boss Fight, Locanda, Foresta Oscura..." 
-                class="w-full bg-brave-dark border border-gray-700 rounded-xl px-3.5 py-2.5 text-sm text-white mb-4 focus:outline-none focus:border-brave-orange">
+            <input type="text" id="new-playlist-name" placeholder="Es. Boss Fight, Locanda, Foresta Oscura..."
+                class="w-full bg-brave-dark border border-gray-700 rounded-xl px-3.5 py-2.5 text-sm text-white mb-3 focus:outline-none focus:border-brave-orange">
+            <label class="block text-xs text-gray-400 mb-1">Categoria</label>
+            <select id="new-playlist-category"
+                class="w-full bg-brave-dark border border-gray-700 rounded-xl px-3.5 py-2.5 text-sm text-white mb-4 focus:outline-none focus:border-brave-orange"></select>
             <div class="flex justify-end gap-2">
                 <button onclick="closeModal('new-playlist-modal')" class="px-4 py-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-sm text-gray-300 transition">Annulla</button>
                 <button onclick="createNewPlaylist()" class="px-4 py-2 rounded-xl bg-brave-orange hover:bg-orange-600 text-sm font-medium text-white transition">Crea</button>
@@ -283,7 +304,7 @@
         <div class="bg-brave-card border border-gray-700 rounded-2xl max-w-sm w-full p-6 shadow-2xl">
             <h3 class="text-lg font-bold mb-1">Rinomina Playlist</h3>
             <p class="text-xs text-gray-400 mb-4">Inserisci il nuovo nome per questa playlist.</p>
-            <input type="text" id="rename-playlist-input" 
+            <input type="text" id="rename-playlist-input"
                 class="w-full bg-brave-dark border border-gray-700 rounded-xl px-3.5 py-2.5 text-sm text-white mb-4 focus:outline-none focus:border-brave-orange">
             <div class="flex justify-end gap-2">
                 <button onclick="closeModal('rename-playlist-modal')" class="px-4 py-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-sm text-gray-300 transition">Annulla</button>
@@ -299,10 +320,10 @@
             <p class="text-xs text-gray-400 mb-4">Personalizza il titolo o l'URL del brano per la tua sessione.</p>
             <input type="hidden" id="edit-track-index">
             <label class="block text-xs text-gray-400 mb-1">Titolo / Nota Scena</label>
-            <input type="text" id="edit-track-title" 
+            <input type="text" id="edit-track-title"
                 class="w-full bg-brave-dark border border-gray-700 rounded-xl px-3.5 py-2.5 text-sm text-white mb-3 focus:outline-none focus:border-brave-orange">
             <label class="block text-xs text-gray-400 mb-1">Link YouTube</label>
-            <input type="text" id="edit-track-url" 
+            <input type="text" id="edit-track-url"
                 class="w-full bg-brave-dark border border-gray-700 rounded-xl px-3.5 py-2.5 text-sm text-white mb-4 focus:outline-none focus:border-brave-orange">
             <div class="flex justify-end gap-2">
                 <button onclick="closeModal('edit-track-modal')" class="px-4 py-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-sm text-gray-300 transition">Annulla</button>
@@ -357,29 +378,28 @@
             }
         };
 
+        function userDocRef(user) {
+            // Percorso stretto richiesto per i dati privati dell'utente
+            return doc(window.cloudSync.db, 'artifacts', window.cloudSync.appId, 'users', user.uid, 'settings', 'playlistsData');
+        }
+
         function startCloudListener(user) {
             if (!user || !window.cloudSync.db) return;
-            // Percorso stretto richiesto per i dati privati dell'utente
-            const userDocRef = doc(window.cloudSync.db, 'artifacts', window.cloudSync.appId, 'users', user.uid, 'settings', 'playlistsData');
 
             if (window.cloudSync.unsubscribeSnapshot) {
                 window.cloudSync.unsubscribeSnapshot();
             }
 
-            window.cloudSync.unsubscribeSnapshot = onSnapshot(userDocRef, (docSnap) => {
+            // Il primo snapshot dopo il login decide chi vince tra dati locali e cloud
+            beginCloudSync();
+
+            window.cloudSync.unsubscribeSnapshot = onSnapshot(userDocRef(user), (docSnap) => {
                 if (docSnap.exists()) {
-                    const remoteData = docSnap.data();
-                    if (remoteData && remoteData.playlists) {
-                        appData = {
-                            activePlaylistId: remoteData.activePlaylistId || Object.keys(remoteData.playlists)[0],
-                            playlists: remoteData.playlists
-                        };
-                        renderPlaylistsDropdown();
-                        renderTracks();
-                        setSyncStatus('synced');
-                    }
+                    // La logica di merge (senza mai sovrascrivere ciecamente) sta in applyRemoteData()
+                    applyRemoteData(docSnap.data(), docSnap.metadata);
+                    setSyncStatus('synced');
                 } else {
-                    // Primo accesso: carica nel cloud le playlist attualmente in sessione
+                    // Primo accesso in assoluto: carica nel cloud le playlist locali (default incluse)
                     window.saveToCloud();
                 }
             }, (error) => {
@@ -394,11 +414,13 @@
             if (!user || !window.cloudSync.db) return;
             try {
                 setSyncStatus('syncing');
-                const userDocRef = doc(window.cloudSync.db, 'artifacts', window.cloudSync.appId, 'users', user.uid, 'settings', 'playlistsData');
-                await setDoc(userDocRef, {
-                    activePlaylistId: appData.activePlaylistId,
-                    playlists: appData.playlists,
-                    updatedAt: Date.now()
+                if (!appData.updatedAt) appData.updatedAt = Date.now();
+                await setDoc(userDocRef(user), {
+                    activePlaylistId: appData.activePlaylistId || null,
+                    playlists: JSON.parse(JSON.stringify(appData.playlists)),
+                    deletedDefaults: appData.deletedDefaults || [],
+                    defaultsVersion: appData.defaultsVersion || 0,
+                    updatedAt: appData.updatedAt
                 });
                 setSyncStatus('synced');
             } catch (e) {
@@ -447,6 +469,7 @@
                 dot.title = 'Sincronizzato nel Cloud';
             }
         }
+        window.setSyncStatus = setSyncStatus;
 
         function updateAuthUI(user) {
             const loginBtn = document.getElementById('google-auth-btn');
@@ -478,7 +501,9 @@
 
     <!-- Script Logica Applicativa & YouTube IFrame API -->
     <script>
-        // --- STATO DELL'APPLICAZIONE (In-Memory + Cloud Sync Firebase predefinito) ---
+        // ======================================================================
+        //  CONFIGURAZIONE FIREBASE
+        // ======================================================================
         window.savedFirebaseConfig = {
             apiKey: "AIzaSyC_fdN-IJQsPOHIAwO4hIlP4z0JIwu6nOs",
             authDomain: "bravetunes-ccc55.firebaseapp.com",
@@ -488,89 +513,328 @@
             appId: "1:370451261401:web:68f6b36895cb24fb3e9bc8"
         };
 
-        const DEFAULT_RPG_PLAYLISTS = {
-            'taverna': {
-                id: 'taverna',
-                name: '🍺 Taverna',
-                tracks: [
-                    { id: 'roABNwbjZf4', title: 'Medieval Fantasy Tavern Music - Musica da Locanda', addedAt: Date.now() },
-                    { id: 'dd10inDdvJE', title: 'Cozy Inn & Bard Songs - Serata alla Locanda', addedAt: Date.now() }
-                ]
+        // ======================================================================
+        //  CATEGORIE GDR
+        // ======================================================================
+        const CATEGORIES = [
+            { id: 'calma',          label: 'Calma',          emoji: '🌿' },
+            { id: 'esplorazione',   label: 'Esplorazione',   emoji: '🧭' },
+            { id: 'taverna',        label: 'Taverna',        emoji: '🍺' },
+            { id: 'combattimento',  label: 'Combattimento',  emoji: '⚔️' },
+            { id: 'investigazione', label: 'Investigazione', emoji: '🕯️' },
+            { id: 'felice',         label: 'Felice',         emoji: '🎉' },
+            { id: 'triste',         label: 'Triste',         emoji: '🥀' },
+            { id: 'altro',          label: 'Altre',          emoji: '📁' }
+        ];
+
+        // ======================================================================
+        //  PLAYLIST PREDEFINITE
+        //  Brani Baldur's Gate 3: ID presi dalla playlist YouTube ufficiale della
+        //  colonna sonora (canale di Borislav Slavov), come elencata su bg3.wiki.
+        //  Le assegnazioni di "mood" sono scelte a mano dal titolo del brano:
+        //  spostali/rimuovili liberamente.
+        // ======================================================================
+        const BG3 = {
+            mainI:           ['Vofkw9-O18c', 'Main Theme, Part I'],
+            mainII:          ['oO-beVzki9E', 'Main Theme, Part II'],
+            mindFlayer:      ['ErSwDczBYD0', 'Mind Flayer Theme'],
+            whoAreYou:       ['tzjrm0lWsqE', 'Who Are You'],
+            nineBlades:      ['OMeK3A1Fo6U', 'Nine Blades'],
+            questCure:       ['Yr06dRFfMr4', 'Quest For A Cure'],
+            leadFights:      ['4-jpQe__e5s', 'Lead Your Fights'],
+            harpy:           ['05KtQ2JlI4Y', 'Harpy Song'],
+            weepingDawn:     ['VZXFi9mpIS4', 'The Weeping Dawn'],
+            cunningCrits:    ['0hD5tVkikXs', 'Cunning Cruel Crits'],
+            cultAbsolute:    ['ajl7q4WkYAw', 'The Cult of the Absolute'],
+            sixteenStrikes:  ['5kJkAoaW634', 'Sixteen Strikes'],
+            colorsUnderdark: ['crC7sEnV1J4', 'The Colors of Underdark'],
+            twistedForce:    ['MW1bBywTExU', 'Twisted Force'],
+            shadowsCurse:    ['dWTJO5vIpyE', 'Shadows, Curse And Death'],
+            lastLight:       ['eJQJPwQDF-k', 'Last Light'],
+            oldTime:         ['6GSMhFofV_A', 'Old Time Battles'],
+            wantLiveInstr:   ['bNWyj6nCs8Q', 'I Want To Live (Instrumental)'],
+            nightsong:       ['nZk1K15USp4', 'Nightsong'],
+            powerChoral:     ['0U-wHyT1zbM', 'The Power (Choral)'],
+            oldTimeBard:     ['Zj8cCfnP_hQ', 'Old Time Battles (Bard version)'],
+            powerOrch:       ['f_5aHf3saoY', 'The Power (Orchestral)'],
+            threatNether:    ['a-La2eMUozo', 'A Threat From Nether Years'],
+            surgeryHope:     ['5TCOtEJD6zk', 'Surgery Of A Hope'],
+            lastShelter:     ['PIfT-FPSfNo', 'Last Shelter'],
+            oddsCast:        ['1SVK7_nFz_I', 'The Odds Are Cast Anew'],
+            gatherAllies:    ['wvrhhK-ZoyA', 'Gather Your Allies!'],
+            dreamWalk:       ['jtGXo9PrTVo', 'Dream Walk (Instrumental)'],
+            bardDance:       ['wk7xOKXw5wA', 'Bard Dance'],
+            washDreams:      ['fcQhITiWo0Q', 'Wash My Dreams Away'],
+            songBalduran:    ['Iog3XDY1krA', 'Song Of Balduran'],
+            legacyBhaal:     ['7fE6V4dhGrM', 'The Legacy of Bhaal'],
+            elderBrain:      ['HWVRKe1cMCk', 'Elder Brain'],
+            forgingFate:     ['jDHBMNP5XFU', 'Forging The Fate'],
+            roadBaldur:      ['cnEnpSdvtbY', "The Road To Baldur's Gate"],
+            raphael:         ['xMo7ugWudCA', "Raphael's Final Act"],
+            grandDesign:     ['qqKscHtqdfw', 'The Grand Design (Requiem)'],
+            oldTime2:        ['GR0XFRvpCKs', 'Old Time Battles, Part II'],
+            downRiver:       ['zSVRtM1x9wQ', 'Down By The River'],
+            wantLiveClassic: ['3rrTWbpd8eY', 'I Want To Live (Classical)'],
+            mainIII:         ['KMmpEAop5I0', 'Main Theme, Part III'],
+            wantLive:        ['a_74syM2Wg0', 'I Want To Live'],
+            powerCredits:    ['aWmvVEm5SC8', 'The Power (Credits Song)']
+        };
+        const B = (key) => ({ id: BG3[key][0], title: BG3[key][1] + " · Baldur's Gate 3", addedAt: 0 });
+        const TOOTH_AND_CLAW = { id: 'ivRmwJFQfmU', title: 'Tooth and Claw · Skyrim (Jeremy Soule)', addedAt: 0 };
+
+        const DEFAULT_PLAYLISTS = [
+            {
+                id: 'def_calma_riposo', category: 'calma', name: 'Riposo al campo',
+                tracks: [B('nightsong'), B('dreamWalk'), B('washDreams'), B('downRiver'), B('songBalduran')],
+                suggestions: ['Oblivion Watchman\'s Ease', 'Oblivion Wings of Kynareth', 'Oblivion Harvest Dawn', 'Skyrim Secunda', 'Skyrim Ancient Stones', 'Divinity Original Sin 2 Reflections from the Past']
             },
-            'combattimento': {
-                id: 'combattimento',
-                name: '⚔️ Combattimento',
-                tracks: [
-                    { id: 'pAgnJDJN4VA', title: 'Epic Battle Music - Scontro con i Mostri', addedAt: Date.now() },
-                    { id: 'l3sJ79C1Zyo', title: 'D&D Combat Music - Battaglia Tattica', addedAt: Date.now() }
-                ]
+            {
+                id: 'def_esplorazione_neutrale', category: 'esplorazione', name: 'Neutrale',
+                tracks: [B('questCure'), B('roadBaldur'), B('whoAreYou'), B('mainII')],
+                suggestions: ['Skyrim Unbroken Road', 'Skyrim Far Horizons', 'Skyrim Journey\'s End', 'Oblivion Through the Valleys', 'Oblivion King and Country', 'Divinity Original Sin 2 Reaper\'s Coast']
             },
-            'boss': {
-                id: 'boss',
-                name: '🐉 Boss Fight',
-                tracks: [
-                    { id: '6q5-c2r235k', title: 'Epic Boss Battle Choir - Scontro Finale', addedAt: Date.now() }
-                ]
+            {
+                id: 'def_esplorazione_dark', category: 'esplorazione', name: 'Dark',
+                tracks: [B('colorsUnderdark'), B('lastLight'), B('shadowsCurse'), B('surgeryHope')],
+                suggestions: ['Skyrim Shadows and Echoes', 'Oblivion Tension', 'Divinity Original Sin 2 Symphony of the Void', 'Divinity Original Sin 2 Mysterious Trails']
             },
-            'calma': {
-                id: 'calma',
-                name: '🌿 Calma',
-                tracks: [
-                    { id: '77ZozI0rw7w', title: 'Peaceful Fantasy Village & Campfire - Riposo Lungo', addedAt: Date.now() },
-                    { id: 'bP9gMpl1gyQ', title: 'Relaxing Celtic Harp & Flute - Momento di Pace', addedAt: Date.now() }
-                ]
+            {
+                id: 'def_taverna', category: 'taverna', name: 'Locanda',
+                tracks: [B('bardDance'), B('oldTimeBard'), B('downRiver')],
+                suggestions: ['Skyrim A Winter\'s Tale', 'Skyrim The Bannered Mare', 'Skyrim Out of the Cold', 'Skyrim A Chance Meeting', 'Skyrim Around the Fire', 'Divinity Original Sin 2 Amber Ale', 'Divinity Original Sin 2 The Queen\'s High Seas Tavern Version', 'Baldur\'s Gate 3 Streets and Taverns']
             },
-            'esplorazione': {
-                id: 'esplorazione',
-                name: '🧭 Esplorazione',
-                tracks: [
-                    { id: 'xWtFO9kuRTU', title: 'Fantasy Forest & Adventure - Viaggio nelle Terre Selvagge', addedAt: Date.now() },
-                    { id: 'IvJQTWGP5Fg', title: 'Ancient Ruins & Mountain Pass - Esplorazione', addedAt: Date.now() }
-                ]
+            {
+                id: 'def_combattimento_semplice', category: 'combattimento', name: 'Semplice',
+                tracks: [B('oldTime'), B('twistedForce'), B('leadFights'), B('sixteenStrikes'), B('cunningCrits')],
+                suggestions: ['Oblivion Fall of the Hammer', 'Oblivion March of the Marauders', 'Skyrim combat music']
             },
-            'investigazione': {
-                id: 'investigazione',
-                name: '🕯️ Investigazione',
-                tracks: [
-                    { id: 'CD-E-LDc384', title: 'Dark Dungeon & Mystery Ambience - Indagini e Segreti', addedAt: Date.now() },
-                    { id: 'S5v_A_1X6rM', title: 'Suspense & Intrigue Music - Enigmi e Cospirazioni', addedAt: Date.now() }
-                ]
+            {
+                id: 'def_combattimento_epico', category: 'combattimento', name: 'Epico',
+                tracks: [B('nineBlades'), B('gatherAllies'), B('oddsCast'), B('oldTime2'), B('forgingFate'), B('raphael'), B('powerOrch'), TOOTH_AND_CLAW],
+                suggestions: ['Skyrim Dragonborn', 'Skyrim One They Fear', 'Divinity Original Sin 2 The Battle for Divinity']
             },
-            'triste': {
-                id: 'triste',
-                name: '🥀 Triste',
-                tracks: [
-                    { id: '4Tr0otuiQuU', title: 'Sad Emotional Fantasy Piano & Strings - Addio / Lutto', addedAt: Date.now() },
-                    { id: 'k3zimSRKqNw', title: 'Melancholic Cello & Rain - Ricordi Perduti', addedAt: Date.now() }
-                ]
+            {
+                id: 'def_combattimento_negativo', category: 'combattimento', name: 'Negativo',
+                tracks: [B('mindFlayer'), B('cultAbsolute'), B('elderBrain'), B('legacyBhaal'), B('threatNether')],
+                suggestions: ['Oblivion Death Knell', 'Skyrim Shadows and Echoes']
             },
-            'ambientali': {
-                id: 'ambientali',
-                name: '🌧️ Effetti Ambientali',
-                tracks: [
-                    { id: 'mPZkdNFkNps', title: 'Pioggia e Tuoni nella Notte (Rain & Thunder Ambience)', addedAt: Date.now() },
-                    { id: 'L_LUpnjgPso', title: 'Fuoco da Campo Scoppiettante (Campfire Crackling)', addedAt: Date.now() },
-                    { id: 'Nep1qytq9JM', title: 'Vento Gelido e Tormenta (Blizzard Wind)', addedAt: Date.now() }
-                ]
+            {
+                id: 'def_investigazione', category: 'investigazione', name: 'Indagine',
+                tracks: [B('threatNether'), B('surgeryHope'), B('lastShelter'), B('shadowsCurse')],
+                suggestions: ['Skyrim Shadows and Echoes', 'Oblivion Tension', 'Divinity Original Sin 2 Mysterious Trails']
+            },
+            {
+                id: 'def_felice_festa', category: 'felice', name: 'Festa',
+                tracks: [B('bardDance'), B('oldTimeBard'), B('roadBaldur')],
+                suggestions: ['Skyrim The Streets of Whiterun', 'Oblivion All\'s Well', 'Oblivion Glory of Cyrodiil', 'Divinity Original Sin 2 Dancing with the Source', 'Divinity Original Sin 2 Mead, Gold and Blood']
+            },
+            {
+                id: 'def_felice_trionfo', category: 'felice', name: 'Trionfo',
+                tracks: [B('mainIII'), B('powerCredits'), B('powerChoral')],
+                suggestions: ['Oblivion Reign of the Septims', 'Skyrim Dragonborn', 'Divinity Original Sin 2 Rivellon']
+            },
+            {
+                id: 'def_triste_malinconia', category: 'triste', name: 'Malinconia',
+                tracks: [B('wantLiveInstr'), B('wantLiveClassic'), B('weepingDawn')],
+                suggestions: ['Skyrim From Past to Present', 'Divinity Original Sin 2 Divine\'s Lament', 'Divinity Original Sin 2 Sing for Me Lohse Version']
+            },
+            {
+                id: 'def_triste_lutto', category: 'triste', name: 'Lutto e requiem',
+                tracks: [B('grandDesign'), B('songBalduran'), B('lastLight')],
+                suggestions: ['Skyrim From Past to Present', 'Divinity Original Sin 2 Divine\'s Lament']
             }
+        ];
+        const DEFAULT_BY_ID = {};
+        DEFAULT_PLAYLISTS.forEach(d => { DEFAULT_BY_ID[d.id] = d; });
+
+        // Versione dei default: aumentala quando aggiungi NUOVE playlist predefinite.
+        // Chi ha già quella versione non riceve nulla di nuovo; chi ne ha una più vecchia
+        // riceve solo le playlist mancanti. Le playlist esistenti non vengono mai toccate.
+        const DEFAULTS_VERSION = 1;
+
+        // Vecchie playlist predefinite (pre-1.0): vengono rimosse SOLO se identiche all'originale,
+        // cioè mai modificate dall'utente.
+        const LEGACY_DEFAULTS = {
+            taverna:        ['roABNwbjZf4', 'dd10inDdvJE'],
+            combattimento:  ['pAgnJDJN4VA', 'l3sJ79C1Zyo'],
+            boss:           ['6q5-c2r235k'],
+            calma:          ['77ZozI0rw7w', 'bP9gMpl1gyQ'],
+            esplorazione:   ['xWtFO9kuRTU', 'IvJQTWGP5Fg'],
+            investigazione: ['CD-E-LDc384', 'S5v_A_1X6rM'],
+            triste:         ['4Tr0otuiQuU', 'k3zimSRKqNw'],
+            ambientali:     ['mPZkdNFkNps', 'L_LUpnjgPso', 'Nep1qytq9JM']
         };
 
-        let appData = {
-            activePlaylistId: 'taverna',
-            playlists: JSON.parse(JSON.stringify(DEFAULT_RPG_PLAYLISTS))
-        };
+        // ======================================================================
+        //  STATO DELL'APPLICAZIONE (localStorage + Cloud Sync Firebase)
+        // ======================================================================
+        const STORAGE_KEY = 'bravetunes_data_v2';
 
+        let appData = null;
         let player = null;
         let isPlayerReady = false;
+        let pendingTrackId = null;
         let currentTrackIndex = -1;
+        let playingPlaylistId = null;
         let isShuffle = false;
         let isLoopSingle = true; // Attivo di default per le sessioni GDR!
         let isAudioOnly = false;
+        let isSeeking = false;
         let progressInterval = null;
+        let consecutiveErrors = 0;
+        let cloudFirstSync = false;
+        let cloudSaveTimer = null;
+        const brokenIds = new Set(); // brani non riproducibili (solo sessione corrente)
 
-        // --- INIZIALIZZAZIONE ---
+        // ---- Utility -----------------------------------------------------------
+        function esc(s) {
+            return String(s == null ? '' : s)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+        function isValidId(id) { return typeof id === 'string' && /^[\w-]{11}$/.test(id); }
+        function clone(o) { return JSON.parse(JSON.stringify(o)); }
+        function getCat(id) { return CATEGORIES.find(c => c.id === id) || CATEGORIES[CATEGORIES.length - 1]; }
+        function plCategory(pl) { return CATEGORIES.some(c => c.id === pl.category) ? pl.category : 'altro'; }
+        function fullLabel(pl) {
+            const cat = plCategory(pl);
+            return cat === 'altro' ? pl.name : `${getCat(cat).emoji} ${getCat(cat).label} › ${pl.name}`;
+        }
+        function getActivePlaylist() { return appData.playlists[appData.activePlaylistId] || null; }
+        function getPlayingPlaylist() { return playingPlaylistId ? (appData.playlists[playingPlaylistId] || null) : null; }
+
+        function defaultPlaylistCopy(def) {
+            return { id: def.id, category: def.category, name: def.name, tracks: clone(def.tracks) };
+        }
+
+        // ---- Normalizzazione e merge dei default ------------------------------
+        function normalizeData(d) {
+            const out = {
+                activePlaylistId: d && d.activePlaylistId || null,
+                playlists: {},
+                deletedDefaults: Array.isArray(d && d.deletedDefaults) ? d.deletedDefaults.filter(x => typeof x === 'string') : [],
+                defaultsVersion: Number(d && d.defaultsVersion) || 0,
+                updatedAt: Number(d && d.updatedAt) || 0
+            };
+            const src = (d && d.playlists && typeof d.playlists === 'object') ? d.playlists : {};
+            Object.keys(src).forEach(key => {
+                const p = src[key];
+                if (!p || typeof p !== 'object') return;
+                const id = p.id || key;
+                out.playlists[id] = {
+                    id: id,
+                    name: String(p.name || 'Senza nome'),
+                    category: p.category || undefined,
+                    tracks: Array.isArray(p.tracks)
+                        ? p.tracks.filter(t => t && isValidId(t.id)).map(t => ({ id: t.id, title: String(t.title || t.id), addedAt: Number(t.addedAt) || 0 }))
+                        : []
+                };
+                if (!out.playlists[id].category) delete out.playlists[id].category;
+            });
+            return out;
+        }
+
+        // Aggiunge le playlist predefinite mancanti. Restituisce true se ha modificato i dati.
+        function mergeDefaults(data) {
+            let changed = false;
+
+            // Migrazione: rimuove le vecchie playlist predefinite mai modificate
+            if (!data.defaultsVersion) {
+                Object.keys(LEGACY_DEFAULTS).forEach(id => {
+                    const pl = data.playlists[id];
+                    const ids = LEGACY_DEFAULTS[id];
+                    if (pl && !pl.category && pl.tracks.length === ids.length && pl.tracks.every((t, i) => t.id === ids[i])) {
+                        delete data.playlists[id];
+                        changed = true;
+                    }
+                });
+            }
+
+            if ((data.defaultsVersion || 0) < DEFAULTS_VERSION) {
+                DEFAULT_PLAYLISTS.forEach(def => {
+                    if (data.deletedDefaults.includes(def.id)) return;   // l'utente l'aveva eliminata
+                    if (!data.playlists[def.id]) {
+                        data.playlists[def.id] = defaultPlaylistCopy(def);
+                    }
+                });
+                data.defaultsVersion = DEFAULTS_VERSION;
+                changed = true;
+            }
+
+            // Playlist attiva sempre valida
+            if (!data.activePlaylistId || !data.playlists[data.activePlaylistId]) {
+                const first = Object.keys(data.playlists)[0];
+                if (first) { data.activePlaylistId = first; changed = true; }
+            }
+            return changed;
+        }
+
+        // ---- Persistenza locale ------------------------------------------------
+        function persistLocal() {
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appData)); } catch (e) { /* storage bloccato: pazienza */ }
+        }
+        function loadLocalData() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && parsed.playlists) return normalizeData(parsed);
+                }
+            } catch (e) {}
+            return null;
+        }
+
+        // Caricamento iniziale: locale -> merge default
+        appData = loadLocalData() || normalizeData({});
+        if (mergeDefaults(appData)) persistLocal();
+
+        // ---- Salvataggio (locale subito, cloud con debounce) -------------------
+        function saveData() {
+            appData.updatedAt = Date.now();
+            persistLocal();
+            if (window.cloudSync && window.cloudSync.user && window.saveToCloud) {
+                clearTimeout(cloudSaveTimer);
+                cloudSaveTimer = setTimeout(() => window.saveToCloud(), 500);
+            }
+        }
+
+        // ---- Sync cloud: NON sovrascrive mai ciecamente -------------------------
+        function beginCloudSync() { cloudFirstSync = true; }
+
+        function applyRemoteData(remote, meta) {
+            // Eco di una nostra scrittura ancora in volo: i dati locali sono già giusti
+            if (meta && meta.hasPendingWrites) return;
+
+            const incoming = normalizeData(remote);
+            const remoteTs = incoming.updatedAt || 0;
+            const localTs = appData.updatedAt || 0;
+
+            if (cloudFirstSync) {
+                cloudFirstSync = false;
+                // Modifiche fatte offline/da sloggato più recenti del cloud: vincono quelle locali
+                if (localTs > remoteTs) {
+                    saveData();
+                    return;
+                }
+            } else if (remoteTs <= localTs) {
+                return; // niente di più nuovo del nostro stato
+            }
+
+            const needsPush = mergeDefaults(incoming); // aggiunge eventuali nuove playlist predefinite
+            appData = incoming;
+            persistLocal();
+            renderPlaylistsUI();
+            renderTracks();
+            if (needsPush && window.saveToCloud) {
+                window.saveToCloud(); // riallinea il cloud con i default appena uniti (updatedAt invariato)
+            }
+        }
+
+        // ======================================================================
+        //  INIZIALIZZAZIONE
+        // ======================================================================
         window.addEventListener('DOMContentLoaded', () => {
-            renderPlaylistsDropdown();
+            renderPlaylistsUI();
             renderTracks();
             lucide.createIcons();
             loadYouTubeAPI();
@@ -620,21 +884,31 @@
             player = new YT.Player('youtube-player', playerConfig);
         }
 
-        function onPlayerReady(event) {
+        function onPlayerReady() {
             isPlayerReady = true;
             startProgressTracker();
+            if (pendingTrackId) {
+                player.loadVideoById(pendingTrackId);
+                pendingTrackId = null;
+            }
+        }
+
+        function setPlayIcon(playing) {
+            const btn = document.getElementById('play-pause-btn');
+            btn.innerHTML = `<i data-lucide="${playing ? 'pause' : 'play'}" class="w-5 h-5 fill-current ${playing ? '' : 'ml-0.5'}"></i>`;
+            lucide.createIcons();
+            const disc = document.getElementById('audio-disc');
+            if (disc) disc.classList.toggle('animate-[spin_6s_linear_infinite]', playing);
         }
 
         function onPlayerStateChange(event) {
-            const icon = document.getElementById('play-pause-icon');
             if (event.data === YT.PlayerState.PLAYING) {
+                consecutiveErrors = 0;
                 document.getElementById('player-placeholder').classList.add('hidden');
                 document.getElementById('external-yt-link').classList.add('hidden');
-                icon.setAttribute('data-lucide', 'pause');
-                lucide.createIcons();
+                setPlayIcon(true);
             } else if (event.data === YT.PlayerState.PAUSED) {
-                icon.setAttribute('data-lucide', 'play');
-                lucide.createIcons();
+                setPlayIcon(false);
             } else if (event.data === YT.PlayerState.ENDED) {
                 if (isLoopSingle && currentTrackIndex !== -1) {
                     // Riavvia subito lo stesso brano in loop continuo
@@ -647,34 +921,43 @@
         }
 
         function onPlayerError(event) {
-            const playlist = appData.playlists[appData.activePlaylistId];
+            const playlist = getPlayingPlaylist();
             const track = playlist && playlist.tracks[currentTrackIndex];
             if (track) {
+                // 100 = video rimosso/privato, 101/150 = embed non consentito
+                if ([100, 101, 150].includes(event.data)) brokenIds.add(track.id);
                 const extLink = document.getElementById('external-yt-link');
-                extLink.href = `https://www.youtube.com/watch?v=${track.id}`;
+                extLink.href = `https://www.youtube.com/watch?v=${encodeURIComponent(track.id)}`;
                 extLink.classList.remove('hidden');
             }
-            showToast("Errore nella riproduzione del video (potrebbe non consentire l'embed).", "error");
-        }
-
-        // --- GESTIONE SALVATAGGIO CLOUD & GOOGLE ---
-        function saveData() {
-            if (window.cloudSync && window.cloudSync.user && window.saveToCloud) {
-                window.saveToCloud();
+            consecutiveErrors++;
+            renderTracks();
+            if (playlist && consecutiveErrors < playlist.tracks.length) {
+                showToast("Brano non riproducibile qui: passo al successivo.", "error");
+                setTimeout(nextTrack, 1200);
+            } else {
+                showToast("Nessun brano riproducibile in questa playlist.", "error");
             }
         }
 
+        // ======================================================================
+        //  CLOUD & GOOGLE
+        // ======================================================================
         function handleAuthClick() {
             if (window.loginWithGoogle) {
                 window.loginWithGoogle();
             }
         }
 
-        // --- ESTRAZIONE ID YOUTUBE & METADATI ---
+        // ======================================================================
+        //  ESTRAZIONE ID YOUTUBE & METADATI
+        // ======================================================================
         function extractYouTubeID(url) {
+            const s = String(url || '').trim();
+            if (isValidId(s)) return s;
             const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=|shorts\/)([^#\&\?]*).*/;
-            const match = url.match(regExp);
-            return (match && match[2].length === 11) ? match[2] : null;
+            const match = s.match(regExp);
+            return (match && match[2].length === 11 && isValidId(match[2])) ? match[2] : null;
         }
 
         // Recupera il titolo del video tramite endpoint oEmbed pubblico (senza API key)
@@ -694,29 +977,40 @@
             const titleInput = document.getElementById('track-title');
             const btn = document.getElementById('add-btn');
 
-            const videoId = extractYouTubeID(urlInput.value.trim());
-            if (!videoId) {
+            const tokens = urlInput.value.split(/[\s,]+/).filter(Boolean);
+            const ids = [];
+            let invalid = 0;
+            tokens.forEach(tk => {
+                const id = extractYouTubeID(tk);
+                if (!id) { invalid++; return; }
+                if (!ids.includes(id)) ids.push(id);
+            });
+
+            if (ids.length === 0) {
                 showToast("Link YouTube non valido. Controlla l'URL.", "error");
                 return;
             }
 
+            const currentPlaylist = getActivePlaylist();
+            const existing = new Set(currentPlaylist.tracks.map(t => t.id));
+            const toAdd = ids.filter(id => !existing.has(id));
+            const duplicates = ids.length - toAdd.length;
+
             btn.disabled = true;
             btn.innerHTML = `<span>Recupero info...</span>`;
 
-            let title = titleInput.value.trim();
-            if (!title) {
-                title = await fetchVideoTitle(videoId);
+            const customTitle = titleInput.value.trim();
+            const titles = await Promise.all(toAdd.map(id =>
+                (customTitle && ids.length === 1) ? Promise.resolve(customTitle) : fetchVideoTitle(id)
+            ));
+
+            // La playlist potrebbe essere cambiata durante l'attesa
+            const target = appData.playlists[currentPlaylist.id];
+            if (target) {
+                toAdd.forEach((id, i) => target.tracks.push({ id: id, title: titles[i], addedAt: Date.now() }));
+                saveData();
+                renderTracks();
             }
-
-            const currentPlaylist = appData.playlists[appData.activePlaylistId];
-            currentPlaylist.tracks.push({
-                id: videoId,
-                title: title,
-                addedAt: Date.now()
-            });
-
-            saveData();
-            renderTracks();
 
             urlInput.value = '';
             titleInput.value = '';
@@ -724,46 +1018,88 @@
             btn.innerHTML = `<i data-lucide="plus" class="w-4 h-4"></i><span>Aggiungi alla Playlist</span>`;
             lucide.createIcons();
 
-            showToast("Brano aggiunto con successo!");
+            let msg = toAdd.length === 1 ? "Brano aggiunto con successo!" : `${toAdd.length} brani aggiunti!`;
+            if (toAdd.length === 0) msg = "Nessun brano nuovo da aggiungere.";
+            if (duplicates) msg += ` (${duplicates} già present${duplicates === 1 ? 'e' : 'i'})`;
+            if (invalid) msg += ` (${invalid} link non valid${invalid === 1 ? 'o' : 'i'})`;
+            showToast(msg, toAdd.length ? "info" : "error");
         }
 
-        // --- GESTIONE PLAYLIST ---
-        function renderPlaylistsDropdown() {
+        // ======================================================================
+        //  GESTIONE PLAYLIST
+        // ======================================================================
+        function renderPlaylistsUI() {
             const select = document.getElementById('playlist-selector');
-            const quickBar = document.getElementById('quick-scene-bar');
-            if (!select || !quickBar) return;
+            const catBar = document.getElementById('category-bar');
+            const subBar = document.getElementById('sub-bar');
+            if (!select || !catBar || !subBar) return;
+
+            const all = Object.values(appData.playlists);
+            const active = getActivePlaylist();
+            const activeCat = active ? plCategory(active) : null;
+
+            // Menu a tendina raggruppato per categoria
             select.innerHTML = '';
-            quickBar.innerHTML = '';
+            CATEGORIES.forEach(cat => {
+                const group = all.filter(p => plCategory(p) === cat.id);
+                if (!group.length) return;
+                const og = document.createElement('optgroup');
+                og.label = `${cat.emoji} ${cat.label}`;
+                group.forEach(pl => {
+                    const option = document.createElement('option');
+                    option.value = pl.id;
+                    option.textContent = `${pl.name} (${pl.tracks.length})`;
+                    og.appendChild(option);
+                });
+                select.appendChild(og);
+            });
+            if (active) select.value = active.id;
 
-            Object.values(appData.playlists).forEach(pl => {
-                // Opzione nel menu a tendina
-                const option = document.createElement('option');
-                option.value = pl.id;
-                option.textContent = `${pl.name} (${pl.tracks.length})`;
-                if (pl.id === appData.activePlaylistId) option.selected = true;
-                select.appendChild(option);
-
-                // Pulsante rapido per cambio scena veloce durante il gioco
-                const isActive = pl.id === appData.activePlaylistId;
+            // Barra categorie (cambio scena rapido)
+            catBar.innerHTML = '';
+            CATEGORIES.forEach(cat => {
+                const group = all.filter(p => plCategory(p) === cat.id);
+                if (!group.length) return;
+                const isActive = cat.id === activeCat;
                 const pill = document.createElement('button');
-                pill.onclick = () => switchPlaylist(pl.id, true);
+                pill.onclick = () => { if (!isActive) switchPlaylist(group[0].id, true); };
                 pill.className = `px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition shrink-0 ${
-                    isActive 
-                    ? 'bg-brave-orange text-white shadow-md shadow-brave-orange/20' 
+                    isActive
+                    ? 'bg-brave-orange text-white shadow-md shadow-brave-orange/20'
                     : 'bg-brave-dark border border-gray-700 text-gray-300 hover:border-gray-500'
                 }`;
-                pill.textContent = pl.name;
-                quickBar.appendChild(pill);
+                pill.textContent = `${cat.emoji} ${cat.label}`;
+                catBar.appendChild(pill);
+            });
+
+            // Barra sottocategorie (playlist della categoria attiva)
+            subBar.innerHTML = '';
+            const siblings = all.filter(p => plCategory(p) === activeCat);
+            subBar.classList.toggle('hidden', siblings.length < 2);
+            siblings.forEach(pl => {
+                const isActive = pl.id === appData.activePlaylistId;
+                const pill = document.createElement('button');
+                pill.onclick = () => { if (!isActive) switchPlaylist(pl.id, true); };
+                pill.className = `px-3 py-1 rounded-full text-xs whitespace-nowrap transition shrink-0 ${
+                    isActive
+                    ? 'bg-white/15 text-white border border-brave-orange'
+                    : 'bg-transparent border border-gray-700 text-gray-400 hover:text-gray-200 hover:border-gray-500'
+                }`;
+                pill.textContent = `${pl.name} · ${pl.tracks.length}`;
+                subBar.appendChild(pill);
             });
         }
 
         function switchPlaylist(playlistId, autoPlayFirst = false) {
+            if (!appData.playlists[playlistId]) return;
             appData.activePlaylistId = playlistId;
-            currentTrackIndex = -1;
             saveData();
+            renderPlaylistsUI();
             renderTracks();
-            if (autoPlayFirst && appData.playlists[playlistId].tracks.length > 0) {
-                playTrack(0);
+            if (autoPlayFirst) {
+                const tracks = appData.playlists[playlistId].tracks;
+                const first = tracks.findIndex(t => !brokenIds.has(t.id));
+                if (first !== -1) playTrack(first, playlistId);
             }
         }
 
@@ -780,6 +1116,10 @@
         }
 
         function openNewPlaylistModal() {
+            const catSelect = document.getElementById('new-playlist-category');
+            const active = getActivePlaylist();
+            catSelect.innerHTML = CATEGORIES.map(c => `<option value="${c.id}">${esc(c.emoji + ' ' + c.label)}</option>`).join('');
+            catSelect.value = active ? plCategory(active) : 'altro';
             openModal('new-playlist-modal');
             const input = document.getElementById('new-playlist-name');
             input.value = '';
@@ -790,25 +1130,21 @@
             const nameInput = document.getElementById('new-playlist-name');
             const name = nameInput.value.trim();
             if (!name) return;
+            const category = document.getElementById('new-playlist-category').value;
 
             const id = 'pl_' + Date.now();
-            appData.playlists[id] = {
-                id: id,
-                name: name,
-                tracks: []
-            };
+            appData.playlists[id] = { id: id, name: name, category: category, tracks: [] };
             appData.activePlaylistId = id;
-            currentTrackIndex = -1;
 
             saveData();
-            renderPlaylistsDropdown();
+            renderPlaylistsUI();
             renderTracks();
             closeModal('new-playlist-modal');
             showToast(`Playlist "${name}" creata!`);
         }
 
         function openRenamePlaylistModal() {
-            const currentPlaylist = appData.playlists[appData.activePlaylistId];
+            const currentPlaylist = getActivePlaylist();
             const input = document.getElementById('rename-playlist-input');
             input.value = currentPlaylist.name;
             openModal('rename-playlist-modal');
@@ -819,9 +1155,9 @@
             const newName = document.getElementById('rename-playlist-input').value.trim();
             if (!newName) return;
 
-            appData.playlists[appData.activePlaylistId].name = newName;
+            getActivePlaylist().name = newName;
             saveData();
-            renderPlaylistsDropdown();
+            renderPlaylistsUI();
             renderTracks();
             closeModal('rename-playlist-modal');
             showToast("Playlist rinominata!");
@@ -833,38 +1169,53 @@
                 showToast("Devi mantenere almeno una playlist.", "error");
                 return;
             }
-            const currentName = appData.playlists[appData.activePlaylistId].name;
-            delete appData.playlists[appData.activePlaylistId];
+            const id = appData.activePlaylistId;
+            const currentName = appData.playlists[id].name;
+
+            // Ricorda le predefinite eliminate: non verranno rimesse da futuri aggiornamenti
+            if (DEFAULT_BY_ID[id] && !appData.deletedDefaults.includes(id)) {
+                appData.deletedDefaults.push(id);
+            }
+
+            if (playingPlaylistId === id) {
+                if (player && isPlayerReady) player.stopVideo();
+                resetNowPlaying();
+            }
+
+            delete appData.playlists[id];
             appData.activePlaylistId = Object.keys(appData.playlists)[0];
-            currentTrackIndex = -1;
 
             saveData();
-            renderPlaylistsDropdown();
+            renderPlaylistsUI();
             renderTracks();
             showToast(`Playlist "${currentName}" eliminata.`);
         }
 
-        function mergeDefaultPlaylists() {
+        function restoreDefaultPlaylists() {
             let addedCount = 0;
-            Object.entries(DEFAULT_RPG_PLAYLISTS).forEach(([key, pl]) => {
-                if (!appData.playlists[key]) {
-                    appData.playlists[key] = JSON.parse(JSON.stringify(pl));
+            appData.deletedDefaults = [];
+            DEFAULT_PLAYLISTS.forEach(def => {
+                if (!appData.playlists[def.id]) {
+                    appData.playlists[def.id] = defaultPlaylistCopy(def);
                     addedCount++;
                 }
             });
+            appData.defaultsVersion = DEFAULTS_VERSION;
             if (addedCount > 0) {
                 saveData();
-                renderPlaylistsDropdown();
+                renderPlaylistsUI();
                 renderTracks();
-                showToast(`Aggiunte ${addedCount} playlist GDR predefinite!`);
+                showToast(`Ripristinate ${addedCount} playlist GDR predefinite!`);
             } else {
                 showToast("Tutte le playlist GDR base sono già presenti.");
             }
         }
 
-        // --- MODIFICA E RIORDINO BRANI ---
+        // ======================================================================
+        //  MODIFICA E RIORDINO BRANI
+        // ======================================================================
         function openEditTrackModal(index) {
-            const playlist = appData.playlists[appData.activePlaylistId];
+            const playlist = getActivePlaylist();
             const track = playlist.tracks[index];
             if (!track) return;
 
@@ -885,22 +1236,23 @@
                 return;
             }
 
-            const playlist = appData.playlists[appData.activePlaylistId];
+            const playlist = getActivePlaylist();
             playlist.tracks[index].title = newTitle || `Brano (${videoId})`;
             playlist.tracks[index].id = videoId;
+            brokenIds.delete(videoId);
 
             saveData();
             renderTracks();
             closeModal('edit-track-modal');
             showToast("Brano aggiornato!");
 
-            if (index === currentTrackIndex) {
-                playTrack(index);
+            if (playingPlaylistId === playlist.id && index === currentTrackIndex) {
+                playTrack(index, playlist.id);
             }
         }
 
         function moveTrack(index, direction) {
-            const playlist = appData.playlists[appData.activePlaylistId];
+            const playlist = getActivePlaylist();
             const newIndex = index + direction;
             if (newIndex < 0 || newIndex >= playlist.tracks.length) return;
 
@@ -908,28 +1260,41 @@
             playlist.tracks[index] = playlist.tracks[newIndex];
             playlist.tracks[newIndex] = temp;
 
-            if (currentTrackIndex === index) {
-                currentTrackIndex = newIndex;
-            } else if (currentTrackIndex === newIndex) {
-                currentTrackIndex = index;
+            if (playingPlaylistId === playlist.id) {
+                if (currentTrackIndex === index) {
+                    currentTrackIndex = newIndex;
+                } else if (currentTrackIndex === newIndex) {
+                    currentTrackIndex = index;
+                }
             }
 
             saveData();
             renderTracks();
         }
 
+        function resetNowPlaying() {
+            currentTrackIndex = -1;
+            playingPlaylistId = null;
+            document.getElementById('current-track-title').textContent = "Nessun brano attivo";
+            document.getElementById('current-playlist-badge').textContent = "Pronto per la riproduzione";
+            document.getElementById('footer-title').textContent = "In attesa...";
+            document.getElementById('audio-overlay-title').textContent = "Nessun brano attivo";
+            document.getElementById('player-placeholder').classList.remove('hidden');
+            updateProgressUI(0, 0);
+            setPlayIcon(false);
+        }
+
         function removeTrack(index) {
-            const playlist = appData.playlists[appData.activePlaylistId];
+            const playlist = getActivePlaylist();
             playlist.tracks.splice(index, 1);
 
-            if (index === currentTrackIndex) {
-                if (player && isPlayerReady) player.stopVideo();
-                currentTrackIndex = -1;
-                document.getElementById('current-track-title').textContent = "Nessun brano attivo";
-                document.getElementById('footer-title').textContent = "In attesa...";
-                document.getElementById('player-placeholder').classList.remove('hidden');
-            } else if (index < currentTrackIndex) {
-                currentTrackIndex--;
+            if (playingPlaylistId === playlist.id) {
+                if (index === currentTrackIndex) {
+                    if (player && isPlayerReady) player.stopVideo();
+                    resetNowPlaying();
+                } else if (index < currentTrackIndex) {
+                    currentTrackIndex--;
+                }
             }
 
             saveData();
@@ -937,12 +1302,41 @@
             showToast("Brano rimosso");
         }
 
-        // --- RENDERING & CONTROLLI RIPRODUZIONE ---
+        // ======================================================================
+        //  RENDERING & CONTROLLI RIPRODUZIONE
+        // ======================================================================
+        function renderSuggestions() {
+            const box = document.getElementById('suggestions-box');
+            const def = DEFAULT_BY_ID[appData.activePlaylistId];
+            if (!def || !def.suggestions || !def.suggestions.length) {
+                box.classList.add('hidden');
+                box.innerHTML = '';
+                return;
+            }
+            box.classList.remove('hidden');
+            box.innerHTML = `
+                <details>
+                    <summary class="text-xs text-gray-400 cursor-pointer select-none hover:text-gray-200">
+                        Altre idee da cercare su YouTube (Skyrim, Oblivion, Divinity…)
+                    </summary>
+                    <div class="flex flex-wrap gap-1.5 mt-2.5">
+                        ${def.suggestions.map(q => `
+                            <a href="https://www.youtube.com/results?search_query=${encodeURIComponent(q)}" target="_blank" rel="noopener noreferrer"
+                               class="px-2.5 py-1 rounded-lg bg-brave-dark border border-gray-700 text-[11px] text-gray-300 hover:border-brave-orange hover:text-white transition">
+                                🔎 ${esc(q)}
+                            </a>`).join('')}
+                    </div>
+                    <p class="text-[11px] text-gray-500 mt-2">Trovato il brano giusto? Incolla il link (anche più link insieme) nel riquadro "Aggiungi Musica".</p>
+                </details>`;
+        }
+
         function renderTracks() {
             const list = document.getElementById('tracks-list');
-            const playlist = appData.playlists[appData.activePlaylistId];
+            const playlist = getActivePlaylist();
+            if (!playlist) return;
             document.getElementById('track-count').textContent = `${playlist.tracks.length} Brani`;
-            renderPlaylistsDropdown();
+            renderPlaylistsUI();
+            renderSuggestions();
 
             if (playlist.tracks.length === 0) {
                 list.innerHTML = `
@@ -957,22 +1351,26 @@
             }
 
             list.innerHTML = playlist.tracks.map((track, index) => {
-                const isPlaying = index === currentTrackIndex;
+                const isPlaying = playingPlaylistId === playlist.id && index === currentTrackIndex;
+                const broken = brokenIds.has(track.id);
+                const thumb = isValidId(track.id)
+                    ? `<img src="https://img.youtube.com/vi/${track.id}/default.jpg" alt="thumb" class="w-full h-full object-cover ${broken ? 'opacity-30' : ''}">`
+                    : '';
                 return `
                     <div class="flex items-center justify-between p-3 hover:bg-brave-hover transition group ${isPlaying ? 'bg-brave-orange/10 border-l-4 border-brave-orange' : ''}">
                         <div class="flex items-center gap-3 flex-1 min-w-0 cursor-pointer" onclick="playTrack(${index})">
                             <div class="relative w-12 h-9 rounded-lg overflow-hidden bg-gray-800 shrink-0">
-                                <img src="https://img.youtube.com/vi/${track.id}/default.jpg" alt="thumb" class="w-full h-full object-cover">
+                                ${thumb}
                                 <div class="absolute inset-0 bg-black/40 flex items-center justify-center ${isPlaying ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} transition">
                                     <i data-lucide="${isPlaying ? 'volume-2' : 'play'}" class="w-4 h-4 text-white fill-current"></i>
                                 </div>
                             </div>
                             <div class="min-w-0 flex-1 pr-2">
-                                <p class="text-sm font-medium truncate ${isPlaying ? 'text-brave-orange' : 'text-gray-100'}">${track.title}</p>
-                                <span class="text-xs text-gray-500">Traccia #${index + 1}</span>
+                                <p class="text-sm font-medium truncate ${isPlaying ? 'text-brave-orange' : (broken ? 'text-gray-500 line-through' : 'text-gray-100')}">${esc(track.title)}</p>
+                                <span class="text-xs ${broken ? 'text-red-400' : 'text-gray-500'}">${broken ? '⚠ Non riproducibile (rimosso o embed bloccato)' : 'Traccia #' + (index + 1)}</span>
                             </div>
                         </div>
-                        
+
                         <!-- Azioni Brano: Riordina, Modifica, Rimuovi -->
                         <div class="flex items-center gap-1 opacity-80 sm:opacity-40 group-hover:opacity-100 transition shrink-0">
                             <button onclick="moveTrack(${index}, -1)" ${index === 0 ? 'disabled' : ''} class="p-1.5 text-gray-400 hover:text-white disabled:opacity-20 transition" title="Sposta su">
@@ -995,28 +1393,34 @@
             lucide.createIcons();
         }
 
-        function playTrack(index) {
-            const playlist = appData.playlists[appData.activePlaylistId];
-            if (!playlist || !playlist.tracks[index]) return;
+        function playTrack(index, playlistId = appData.activePlaylistId) {
+            const playlist = appData.playlists[playlistId];
+            const track = playlist && playlist.tracks[index];
+            if (!track) return;
 
+            brokenIds.delete(track.id); // un click manuale riprova sempre
+            playingPlaylistId = playlistId;
             currentTrackIndex = index;
-            const track = playlist.tracks[index];
 
             document.getElementById('current-track-title').textContent = track.title;
             document.getElementById('footer-title').textContent = track.title;
-            document.getElementById('current-playlist-badge').textContent = `Playlist: ${playlist.name}`;
+            document.getElementById('audio-overlay-title').textContent = track.title;
+            document.getElementById('current-playlist-badge').textContent = `Playlist: ${fullLabel(playlist)}`;
             document.getElementById('player-placeholder').classList.add('hidden');
+            updateProgressUI(0, 0);
 
             if (isPlayerReady && player) {
                 player.loadVideoById(track.id);
+            } else {
+                pendingTrackId = track.id; // verrà avviato appena il player è pronto
             }
             renderTracks();
         }
 
         function playAll() {
-            const playlist = appData.playlists[appData.activePlaylistId];
-            if (playlist.tracks.length > 0) {
-                playTrack(isShuffle ? Math.floor(Math.random() * playlist.tracks.length) : 0);
+            const playlist = getActivePlaylist();
+            if (playlist && playlist.tracks.length > 0) {
+                playTrack(isShuffle ? Math.floor(Math.random() * playlist.tracks.length) : 0, playlist.id);
             }
         }
 
@@ -1034,26 +1438,42 @@
             }
         }
 
-        function nextTrack() {
-            const playlist = appData.playlists[appData.activePlaylistId];
-            if (playlist.tracks.length === 0) return;
+        function randomOther(current, n) {
+            if (n <= 1) return 0;
+            let r;
+            do { r = Math.floor(Math.random() * n); } while (r === current);
+            return r;
+        }
 
-            if (isShuffle) {
-                const randomIndex = Math.floor(Math.random() * playlist.tracks.length);
-                playTrack(randomIndex);
-            } else {
-                const nextIndex = (currentTrackIndex + 1) % playlist.tracks.length;
-                playTrack(nextIndex);
+        function nextTrack() {
+            const playlist = getPlayingPlaylist() || getActivePlaylist();
+            if (!playlist || playlist.tracks.length === 0) return;
+            const n = playlist.tracks.length;
+            let idx = playingPlaylistId === playlist.id ? currentTrackIndex : -1;
+            for (let i = 0; i < n; i++) {
+                idx = isShuffle ? randomOther(idx, n) : (idx + 1) % n;
+                if (!brokenIds.has(playlist.tracks[idx].id)) {
+                    playTrack(idx, playlist.id);
+                    return;
+                }
             }
+            showToast("Nessun brano riproducibile in questa playlist.", "error");
         }
 
         function prevTrack() {
-            const playlist = appData.playlists[appData.activePlaylistId];
-            if (playlist.tracks.length === 0) return;
-
-            const prevIndex = (currentTrackIndex - 1 + playlist.tracks.length) % playlist.tracks.length;
-            playTrack(prevIndex);
+            const playlist = getPlayingPlaylist() || getActivePlaylist();
+            if (!playlist || playlist.tracks.length === 0) return;
+            const n = playlist.tracks.length;
+            let idx = playingPlaylistId === playlist.id ? currentTrackIndex : 0;
+            for (let i = 0; i < n; i++) {
+                idx = (idx - 1 + n) % n;
+                if (!brokenIds.has(playlist.tracks[idx].id)) {
+                    playTrack(idx, playlist.id);
+                    return;
+                }
+            }
         }
+
         function toggleLoop() {
             isLoopSingle = !isLoopSingle;
             const btn = document.getElementById('loop-btn');
@@ -1084,35 +1504,64 @@
 
         function toggleVideoVisibility() {
             isAudioOnly = !isAudioOnly;
-            const iframe = document.getElementById('youtube-player');
+            const overlay = document.getElementById('audio-overlay');
             const eyeText = document.getElementById('eye-text');
-            if (isAudioOnly) {
-                iframe.classList.add('opacity-0');
-                eyeText.textContent = "Mostra Video";
-            } else {
-                iframe.classList.remove('opacity-0');
-                eyeText.textContent = "Solo Audio";
+            const eyeIcon = document.getElementById('eye-icon');
+            // Il video resta caricato e in riproduzione: lo copriamo soltanto
+            overlay.classList.toggle('hidden', !isAudioOnly);
+            overlay.classList.toggle('flex', isAudioOnly);
+            eyeText.textContent = isAudioOnly ? "Mostra Video" : "Solo Audio";
+            if (eyeIcon) {
+                eyeIcon.setAttribute('data-lucide', isAudioOnly ? 'eye' : 'eye-off');
+                lucide.createIcons();
             }
         }
 
-        // --- BARRA DI AVANZAMENTO & VOLUME ---
+        // ======================================================================
+        //  BARRE DI AVANZAMENTO (footer + card player) & VOLUME
+        // ======================================================================
+        function updateProgressUI(current, total) {
+            const percent = total > 0 ? (current / total) * 100 : 0;
+            ['progress-bar', 'card-progress-bar'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.value = percent;
+            });
+            ['time-current', 'card-time-current'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = formatTime(current);
+            });
+            ['time-total', 'card-time-total'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = formatTime(total);
+            });
+        }
+
         function startProgressTracker() {
             if (progressInterval) clearInterval(progressInterval);
             progressInterval = setInterval(() => {
+                if (isSeeking) return; // non sovrascrivere mentre l'utente trascina la barra
                 if (isPlayerReady && player && typeof player.getCurrentTime === 'function') {
                     const current = player.getCurrentTime() || 0;
                     const total = player.getDuration() || 0;
-                    if (total > 0) {
-                        const percent = (current / total) * 100;
-                        document.getElementById('progress-bar').value = percent;
-                        document.getElementById('time-current').textContent = formatTime(current);
-                        document.getElementById('time-total').textContent = formatTime(total);
-                    }
+                    if (total > 0) updateProgressUI(current, total);
                 }
-            }, 1000);
+            }, 500);
+        }
+
+        // Durante il trascinamento: aggiorna etichette e allinea l'altra barra, senza saltare ancora
+        function onSeekInput(percent) {
+            isSeeking = true;
+            if (!isPlayerReady || !player) return;
+            const total = player.getDuration() || 0;
+            updateProgressUI((percent / 100) * total, total);
+            ['progress-bar', 'card-progress-bar'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.value = percent;
+            });
         }
 
         function seekTrack(percent) {
+            isSeeking = false;
             if (!isPlayerReady || !player) return;
             const total = player.getDuration();
             if (total > 0) {
@@ -1127,12 +1576,18 @@
         }
 
         function formatTime(seconds) {
-            const mins = Math.floor(seconds / 60);
-            const secs = Math.floor(seconds % 60);
-            return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+            const s = Math.max(0, Math.floor(seconds || 0));
+            const hrs = Math.floor(s / 3600);
+            const mins = Math.floor((s % 3600) / 60);
+            const secs = s % 60;
+            const ss = secs < 10 ? '0' + secs : '' + secs;
+            if (hrs > 0) return `${hrs}:${mins < 10 ? '0' : ''}${mins}:${ss}`;
+            return `${mins}:${ss}`;
         }
 
-        // --- BACKUP & RIPRISTINO ---
+        // ======================================================================
+        //  BACKUP & RIPRISTINO
+        // ======================================================================
         function exportData() {
             const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(appData, null, 2));
             const downloadAnchor = document.createElement('a');
@@ -1152,9 +1607,17 @@
                 try {
                     const imported = JSON.parse(e.target.result);
                     if (imported && imported.playlists) {
-                        appData = imported;
+                        const data = normalizeData(imported);
+                        mergeDefaults(data);
+                        if (Object.keys(data.playlists).length === 0) {
+                            showToast("Il backup non contiene playlist.", "error");
+                            return;
+                        }
+                        if (player && isPlayerReady) player.stopVideo();
+                        resetNowPlaying();
+                        appData = data;
                         saveData();
-                        renderPlaylistsDropdown();
+                        renderPlaylistsUI();
                         renderTracks();
                         showToast("Playlist ripristinate con successo!");
                     } else {
@@ -1163,11 +1626,14 @@
                 } catch (err) {
                     showToast("Errore nella lettura del file.", "error");
                 }
+                event.target.value = '';
             };
             reader.readAsText(file);
         }
 
-        // --- NOTIFICHE TOAST ---
+        // ======================================================================
+        //  NOTIFICHE TOAST
+        // ======================================================================
         function showToast(message, type = "info") {
             const container = document.getElementById('toast-container');
             const toast = document.createElement('div');
