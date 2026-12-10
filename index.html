@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html lang="it" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BraveTunes - Personal Music Player</title>
+    <!-- Tailwind CSS per lo styling moderno e responsive -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons per le icone dell'interfaccia -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brave: {
+                            orange: '#FB542B',
+                            dark: '#121316',
+                            card: '#1C1E24',
+                            hover: '#262932'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-brave-dark text-gray-100 font-sans antialiased min-h-screen flex flex-col selection:bg-brave-orange selection:text-white">
+
+    <!-- Header / Navbar -->
+    <header class="border-b border-gray-800 bg-brave-card/80 backdrop-blur-md sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-brave-orange to-pink-600 flex items-center justify-center shadow-lg shadow-brave-orange/20">
+                    <i data-lucide="music" class="w-5 h-5 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg tracking-tight leading-none">BraveTunes</h1>
+                    <span class="text-xs text-gray-400">Personal Ad-Free Player</span>
+                </div>
+            </div>
+
+            <!-- Azioni Backup / Ripristino -->
+            <div class="flex items-center gap-2">
+                <button onclick="exportData()" title="Esporta Playlist (JSON)" class="p-2.5 rounded-xl bg-gray-800/80 hover:bg-gray-700 text-gray-300 transition flex items-center gap-2 text-sm">
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Backup</span>
+                </button>
+                <label title="Importa Playlist (JSON)" class="p-2.5 rounded-xl bg-gray-800/80 hover:bg-gray-700 text-gray-300 transition flex items-center gap-2 text-sm cursor-pointer">
+                    <i data-lucide="upload" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Ripristina</span>
+                    <input type="file" id="import-file" accept=".json" class="hidden" onchange="importData(event)">
+                </label>
+            </div>
+        </div>
+    </header>
+
+    <!-- Notifica Toast personalizzata (sostituisce alert) -->
+    <div id="toast-container" class="fixed bottom-24 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Contenuto Principale -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 pb-32">
+        
+        <!-- Colonna Sinistra: Player Video/Audio & Aggiunta Brani -->
+        <div class="lg:col-span-5 flex flex-col gap-6">
+            
+            <!-- Box Player YouTube -->
+            <div class="bg-brave-card rounded-2xl p-4 border border-gray-800 shadow-xl">
+                <div class="relative w-full aspect-video bg-black rounded-xl overflow-hidden shadow-inner">
+                    <!-- Placeholder quando nessun video è in riproduzione -->
+                    <div id="player-placeholder" class="absolute inset-0 flex flex-col items-center justify-center text-gray-500 p-4 text-center">
+                        <i data-lucide="disc-3" class="w-12 h-12 mb-2 opacity-50"></i>
+                        <p class="text-sm">Seleziona un brano dalla playlist o aggiungine uno nuovo</p>
+                    </div>
+                    <!-- Banner Fallback se aperto in locale (file://) e bloccato da YouTube -->
+                    <div id="player-error-fallback" class="hidden absolute inset-0 bg-brave-card/95 flex flex-col items-center justify-center p-4 text-center z-20">
+                        <i data-lucide="server" class="w-8 h-8 text-brave-orange mb-1.5"></i>
+                        <h4 class="text-sm font-bold text-white mb-1">Apri tramite Server Locale (1 comando)</h4>
+                        <p class="text-[11px] text-gray-300 mb-2 max-w-xs">YouTube blocca i player su <code>file://</code>. Apri il terminale nella cartella del file e incolla:</p>
+                        <div class="flex items-center gap-1.5 bg-brave-dark border border-gray-700 rounded-lg px-2.5 py-1.5 mb-2.5">
+                            <code class="text-[11px] text-brave-orange font-mono">python -m http.server 8000</code>
+                            <button onclick="copyServerCmd()" class="text-gray-400 hover:text-white p-1" title="Copia comando">
+                                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <a href="http://localhost:8000/bravetunes.html" class="px-3 py-1.5 rounded-lg bg-brave-orange hover:bg-orange-600 text-white text-xs font-semibold transition">
+                                Vai a localhost:8000
+                            </a>
+                            <a id="external-yt-link" href="#" target="_blank" class="px-3 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-200 text-xs font-medium transition">
+                                Apri su YouTube
+                            </a>
+                        </div>
+                    </div>
+                    <!-- Contenitore IFrame API di YouTube -->
+                    <div id="youtube-player" class="w-full h-full"></div>
+                </div>
+
+                <!-- Info Brano in Riproduzione -->
+                <div class="mt-4">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="overflow-hidden">
+                            <h2 id="current-track-title" class="font-semibold text-base truncate text-white">Nessun brano attivo</h2>
+                            <p id="current-playlist-badge" class="text-xs text-brave-orange font-medium mt-0.5">Pronto per la riproduzione</p>
+                        </div>
+                        <button id="toggle-video-btn" onclick="toggleVideoVisibility()" class="p-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 text-xs flex items-center gap-1.5 shrink-0 transition" title="Mostra/Nascondi Video">
+                            <i data-lucide="eye-off" class="w-4 h-4" id="eye-icon"></i>
+                            <span id="eye-text">Solo Audio</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Form Aggiunta Brano -->
+            <div class="bg-brave-card rounded-2xl p-5 border border-gray-800 shadow-xl">
+                <h3 class="font-semibold text-sm uppercase tracking-wider text-gray-400 mb-4 flex items-center gap-2">
+                    <i data-lucide="plus-circle" class="w-4 h-4 text-brave-orange"></i>
+                    Aggiungi Musica da YouTube
+                </h3>
+                
+                <form onsubmit="handleAddTrack(event)" class="flex flex-col gap-3">
+                    <div>
+                        <label class="block text-xs text-gray-400 mb-1">Link YouTube (Video o YouTube Music)</label>
+                        <input type="text" id="track-url" required placeholder="https://www.youtube.com/watch?v=..." 
+                            class="w-full bg-brave-dark border border-gray-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-brave-orange transition">
+                    </div>
+                    
+                    <div>
+                        <label class="block text-xs text-gray-400 mb-1">Titolo Personalizzato (Opzionale - auto-rilevato se vuoto)</label>
+                        <input type="text" id="track-title" placeholder="Es. Lo-Fi Beats per studiare" 
+                            class="w-full bg-brave-dark border border-gray-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-brave-orange transition">
+                    </div>
+
+                    <button type="submit" id="add-btn" class="mt-2 w-full bg-brave-orange hover:bg-orange-600 text-white font-medium py-2.5 px-4 rounded-xl transition flex items-center justify-center gap-2 shadow-lg shadow-brave-orange/20">
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                        <span>Aggiungi alla Playlist</span>
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Colonna Destra: Gestione Playlist & Lista Brani -->
+        <div class="lg:col-span-7 flex flex-col gap-4">
+            
+            <!-- Selettore Playlist & Creazione Nuova -->
+            <div class="bg-brave-card rounded-2xl p-4 border border-gray-800 flex flex-col gap-3">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center gap-2 flex-1 min-w-[200px]">
+                        <i data-lucide="swords" class="w-5 h-5 text-brave-orange shrink-0"></i>
+                        <select id="playlist-selector" onchange="switchPlaylist(this.value)" 
+                            class="bg-brave-dark border border-gray-700 text-white text-sm rounded-xl px-3 py-2 focus:outline-none focus:border-brave-orange flex-1 font-medium cursor-pointer">
+                        </select>
+                    </div>
+
+                    <div class="flex items-center gap-1.5">
+                        <button onclick="openNewPlaylistModal()" class="px-3 py-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-sm font-medium text-white transition flex items-center gap-1.5" title="Crea nuova playlist">
+                            <i data-lucide="folder-plus" class="w-4 h-4 text-brave-orange"></i>
+                            <span class="hidden sm:inline">Nuova</span>
+                        </button>
+                        <button onclick="openRenamePlaylistModal()" class="p-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-300 hover:text-white transition" title="Rinomina Playlist attuale">
+                            <i data-lucide="edit-3" class="w-4 h-4"></i>
+                        </button>
+                        <button onclick="deleteCurrentPlaylist()" id="delete-playlist-btn" class="p-2 rounded-xl bg-gray-800 hover:bg-red-900/50 text-gray-400 hover:text-red-400 transition" title="Elimina Playlist attuale">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Cambio Scena Rapido (Pills per le playlist GDR) -->
+                <div class="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar" id="quick-scene-bar">
+                    <!-- I pulsanti rapidi delle playlist verranno generati qui -->
+                </div>
+            </div>
+
+            <!-- Lista Brani della Playlist Attiva -->
+            <div class="bg-brave-card rounded-2xl border border-gray-800 flex-1 flex flex-col overflow-hidden min-h-[380px]">
+                <div class="px-5 py-3.5 border-b border-gray-800 flex items-center justify-between bg-gray-900/40">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-gray-400" id="track-count">0 Brani</span>
+                    <div class="flex items-center gap-2">
+                        <button onclick="toggleLoop()" id="loop-btn" class="p-1.5 rounded-lg text-brave-orange bg-brave-orange/10 transition flex items-center gap-1 text-xs font-medium px-2" title="Ripeti brano in loop (Ideale per GDR)">
+                            <i data-lucide="repeat-1" class="w-4 h-4"></i>
+                            <span class="hidden sm:inline">Loop Scena</span>
+                        </button>
+                        <button onclick="toggleShuffle()" id="shuffle-btn" class="p-1.5 rounded-lg text-gray-400 hover:text-white transition" title="Riproduzione Casuale">
+                            <i data-lucide="shuffle" class="w-4 h-4"></i>
+                        </button>
+                        <button onclick="playAll()" class="text-xs bg-white/10 hover:bg-white/20 text-white px-3 py-1.5 rounded-lg font-medium transition flex items-center gap-1.5">
+                            <i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i>
+                            Avvia
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Contenitore Scrollabile dei Brani -->
+                <div id="tracks-list" class="divide-y divide-gray-800/60 overflow-y-auto max-h-[500px] flex-1">
+                    <!-- I brani verranno iniettati qui via JS -->
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Barra Controlli Fissa in Basso (Stile Spotify/YouTube Music) -->
+    <footer class="fixed bottom-0 inset-x-0 bg-brave-card/95 backdrop-blur-lg border-t border-gray-800 py-3 px-4 z-40">
+        <div class="max-w-4xl mx-auto flex flex-col gap-2">
+            <!-- Barra di avanzamento -->
+            <div class="flex items-center gap-3 text-xs text-gray-400">
+                <span id="time-current" class="w-10 text-right font-mono">0:00</span>
+                <input type="range" id="progress-bar" value="0" min="0" max="100" step="1" onchange="seekTrack(this.value)"
+                    class="flex-1 h-1.5 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-brave-orange">
+                <span id="time-total" class="w-10 font-mono">0:00</span>
+            </div>
+
+            <!-- Pulsanti Controllo -->
+            <div class="flex items-center justify-between">
+                <div class="w-1/3 hidden sm:flex items-center gap-2 overflow-hidden">
+                    <span id="footer-title" class="text-xs text-gray-300 truncate">In attesa...</span>
+                </div>
+
+                <div class="flex items-center justify-center gap-4 flex-1 sm:w-1/3">
+                    <button onclick="prevTrack()" class="p-2 text-gray-300 hover:text-white transition">
+                        <i data-lucide="skip-back" class="w-5 h-5"></i>
+                    </button>
+                    <button onclick="togglePlayPause()" id="play-pause-btn" class="w-11 h-11 rounded-full bg-brave-orange hover:bg-orange-600 text-white flex items-center justify-center shadow-lg shadow-brave-orange/30 transition transform active:scale-95">
+                        <i data-lucide="play" class="w-5 h-5 fill-current ml-0.5" id="play-pause-icon"></i>
+                    </button>
+                    <button onclick="nextTrack()" class="p-2 text-gray-300 hover:text-white transition">
+                        <i data-lucide="skip-forward" class="w-5 h-5"></i>
+                    </button>
+                </div>
+
+                <!-- Controllo Volume -->
+                <div class="w-1/3 hidden sm:flex items-center justify-end gap-2">
+                    <i data-lucide="volume-2" class="w-4 h-4 text-gray-400"></i>
+                    <input type="range" id="volume-bar" value="100" min="0" max="100" oninput="setVolume(this.value)"
+                        class="w-24 h-1.5 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-brave-orange">
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Modale Creazione Nuova Playlist -->
+    <div id="new-playlist-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-brave-card border border-gray-700 rounded-2xl max-w-sm w-full p-6 shadow-2xl">
+            <h3 class="text-lg font-bold mb-1">Nuova Scena / Playlist</h3>
+            <p class="text-xs text-gray-400 mb-4">Crea una raccolta per un'atmosfera specifica della tua campagna.</p>
+            <input type="text" id="new-playlist-name" placeholder="Es. Boss Fight, Locanda, Foresta Oscura..." 
+                class="w-full bg-brave-dark border border-gray-700 rounded-xl px-3.5 py-2.5 text-sm text-white mb-4 focus:outline-none focus:border-brave-orange">
+            <div class="flex justify-end gap-2">
+                <button onclick="closeModal('new-playlist-modal')" class="px-4 py-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-sm text-gray-300 transition">Annulla</button>
+                <button onclick="createNewPlaylist()" class="px-4 py-2 rounded-xl bg-brave-orange hover:bg-orange-600 text-sm font-medium text-white transition">Crea</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modale Rinomina Playlist -->
+    <div id="rename-playlist-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-brave-card border border-gray-700 rounded-2xl max-w-sm w-full p-6 shadow-2xl">
+            <h3 class="text-lg font-bold mb-1">Rinomina Playlist</h3>
+            <p class="text-xs text-gray-400 mb-4">Inserisci il nuovo nome per questa playlist.</p>
+            <input type="text" id="rename-playlist-input" 
+                class="w-full bg-brave-dark border border-gray-700 rounded-xl px-3.5 py-2.5 text-sm text-white mb-4 focus:outline-none focus:border-brave-orange">
+            <div class="flex justify-end gap-2">
+                <button onclick="closeModal('rename-playlist-modal')" class="px-4 py-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-sm text-gray-300 transition">Annulla</button>
+                <button onclick="saveRenamedPlaylist()" class="px-4 py-2 rounded-xl bg-brave-orange hover:bg-orange-600 text-sm font-medium text-white transition">Salva</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modale Modifica Brano -->
+    <div id="edit-track-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-brave-card border border-gray-700 rounded-2xl max-w-sm w-full p-6 shadow-2xl">
+            <h3 class="text-lg font-bold mb-1">Modifica Brano</h3>
+            <p class="text-xs text-gray-400 mb-4">Personalizza il titolo o l'URL del brano per la tua sessione.</p>
+            <input type="hidden" id="edit-track-index">
+            <label class="block text-xs text-gray-400 mb-1">Titolo / Nota Scena</label>
+            <input type="text" id="edit-track-title" 
+                class="w-full bg-brave-dark border border-gray-700 rounded-xl px-3.5 py-2.5 text-sm text-white mb-3 focus:outline-none focus:border-brave-orange">
+            <label class="block text-xs text-gray-400 mb-1">Link YouTube</label>
+            <input type="text" id="edit-track-url" 
+                class="w-full bg-brave-dark border border-gray-700 rounded-xl px-3.5 py-2.5 text-sm text-white mb-4 focus:outline-none focus:border-brave-orange">
+            <div class="flex justify-end gap-2">
+                <button onclick="closeModal('edit-track-modal')" class="px-4 py-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-sm text-gray-300 transition">Annulla</button>
+                <button onclick="saveEditedTrack()" class="px-4 py-2 rounded-xl bg-brave-orange hover:bg-orange-600 text-sm font-medium text-white transition">Salva Modifiche</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Script Logica Applicativa & YouTube IFrame API -->
+    <script>
+        // --- STATO DELL'APPLICAZIONE ---
+        const STORAGE_KEY = 'bravetunes_rpg_v2';
+        let appData = {
+            activePlaylistId: 'taverna',
+            playlists: {
+                'taverna': {
+                    id: 'taverna',
+                    name: '🍺 Taverna & Villaggio',
+                    tracks: [
+                        { id: 'roABNwbjZf4', title: 'Medieval Fantasy Tavern Music - Musica da Locanda', addedAt: Date.now() }
+                    ]
+                },
+                'combattimento': {
+                    id: 'combattimento',
+                    name: '⚔️ Combattimento Epico',
+                    tracks: [
+                        { id: 'pAgnJDJN4VA', title: 'Epic Battle Music - Scontro con i Mostri', addedAt: Date.now() }
+                    ]
+                },
+                'mistero': {
+                    id: 'mistero',
+                    name: '🕯️ Dungeon & Mistero',
+                    tracks: [
+                        { id: 'CD-E-LDc384', title: 'Dark Dungeon Ambience - Esplorazione Sotterranei', addedAt: Date.now() }
+                    ]
+                }
+            }
+        };
+
+        let player = null;
+        let isPlayerReady = false;
+        let currentTrackIndex = -1;
+        let isShuffle = false;
+        let isLoopSingle = true; // Attivo di default per le sessioni GDR!
+        let isAudioOnly = false;
+        let progressInterval = null;
+
+        // --- INIZIALIZZAZIONE ---
+        window.addEventListener('DOMContentLoaded', () => {
+            loadData();
+            renderPlaylistsDropdown();
+            renderTracks();
+            lucide.createIcons();
+            loadYouTubeAPI();
+        });
+
+        // Carica l'API asincrona di YouTube
+        function loadYouTubeAPI() {
+            const tag = document.createElement('script');
+            tag.src = "https://www.youtube.com/iframe_api";
+            const firstScriptTag = document.getElementsByTagName('script')[0];
+            firstScriptTag.parentNode.insertBefore(tag, firstScriptTag);
+        }
+
+        // Callback chiamata automaticamente dall'API di YouTube quando pronta
+        function onYouTubeIframeAPIReady() {
+            const isLocalFile = window.location.protocol === 'file:';
+            const playerConfig = {
+                height: '100%',
+                width: '100%',
+                host: 'https://www.youtube-nocookie.com',
+                playerVars: {
+                    'playsinline': 1,
+                    'rel': 0,
+                    'modestbranding': 1,
+                    'enablejsapi': 1
+                },
+                events: {
+                    'onReady': onPlayerReady,
+                    'onStateChange': onPlayerStateChange,
+                    'onError': onPlayerError
+                }
+            };
+
+            // Passa origin solo se su http/https (evita errore configurazione su file://)
+            if (!isLocalFile && window.location.origin) {
+                playerConfig.playerVars.origin = window.location.origin;
+            }
+
+            player = new YT.Player('youtube-player', playerConfig);
+        }
+
+        function onPlayerReady(event) {
+            isPlayerReady = true;
+            startProgressTracker();
+        }
+
+        function onPlayerStateChange(event) {
+            const icon = document.getElementById('play-pause-icon');
+            if (event.data === YT.PlayerState.PLAYING) {
+                document.getElementById('player-placeholder').classList.add('hidden');
+                document.getElementById('player-error-fallback').classList.add('hidden');
+                icon.setAttribute('data-lucide', 'pause');
+                lucide.createIcons();
+            } else if (event.data === YT.PlayerState.PAUSED) {
+                icon.setAttribute('data-lucide', 'play');
+                lucide.createIcons();
+            } else if (event.data === YT.PlayerState.ENDED) {
+                if (isLoopSingle && currentTrackIndex !== -1) {
+                    // Riavvia subito lo stesso brano in loop continuo
+                    player.seekTo(0);
+                    player.playVideo();
+                } else {
+                    nextTrack();
+                }
+            }
+        }
+
+        function onPlayerError(event) {
+            // Codice 153 / 101 / 150 = Errore configurazione / restrizione embed (spesso dovuto a file://)
+            const playlist = appData.playlists[appData.activePlaylistId];
+            const track = playlist && playlist.tracks[currentTrackIndex];
+            if (track) {
+                document.getElementById('external-yt-link').href = `https://www.youtube.com/watch?v=${track.id}`;
+                document.getElementById('player-error-fallback').classList.remove('hidden');
+                lucide.createIcons();
+            }
+            showToast("YouTube richiede un server locale (http://) per il player integrato. Usa il tasto nel riquadro o avvia un server locale.", "error");
+        }
+
+        // --- GESTIONE DATI (LOCALSTORAGE) ---
+        function loadData() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    appData = JSON.parse(saved);
+                }
+            } catch (e) {
+                console.error("Errore nel caricamento dati:", e);
+            }
+        }
+
+        function saveData() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+            } catch (e) {
+                showToast("Errore nel salvataggio locale", "error");
+            }
+        }
+
+        // --- ESTRAZIONE ID YOUTUBE & METADATI ---
+        function extractYouTubeID(url) {
+            const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=|shorts\/)([^#\&\?]*).*/;
+            const match = url.match(regExp);
+            return (match && match[2].length === 11) ? match[2] : null;
+        }
+
+        // Recupera il titolo del video tramite endpoint oEmbed pubblico (senza API key)
+        async function fetchVideoTitle(videoId) {
+            try {
+                const response = await fetch(`https://noembed.com/embed?url=https://www.youtube.com/watch?v=${videoId}`);
+                const data = await response.json();
+                return data.title || `Brano YouTube (${videoId})`;
+            } catch (e) {
+                return `Brano YouTube (${videoId})`;
+            }
+        }
+
+        async function handleAddTrack(e) {
+            e.preventDefault();
+            const urlInput = document.getElementById('track-url');
+            const titleInput = document.getElementById('track-title');
+            const btn = document.getElementById('add-btn');
+
+            const videoId = extractYouTubeID(urlInput.value.trim());
+            if (!videoId) {
+                showToast("Link YouTube non valido. Controlla l'URL.", "error");
+                return;
+            }
+
+            btn.disabled = true;
+            btn.innerHTML = `<span>Recupero info...</span>`;
+
+            let title = titleInput.value.trim();
+            if (!title) {
+                title = await fetchVideoTitle(videoId);
+            }
+
+            const currentPlaylist = appData.playlists[appData.activePlaylistId];
+            currentPlaylist.tracks.push({
+                id: videoId,
+                title: title,
+                addedAt: Date.now()
+            });
+
+            saveData();
+            renderTracks();
+
+            urlInput.value = '';
+            titleInput.value = '';
+            btn.disabled = false;
+            btn.innerHTML = `<i data-lucide="plus" class="w-4 h-4"></i><span>Aggiungi alla Playlist</span>`;
+            lucide.createIcons();
+
+            showToast("Brano aggiunto con successo!");
+        }
+
+        // --- GESTIONE PLAYLIST ---
+        function renderPlaylistsDropdown() {
+            const select = document.getElementById('playlist-selector');
+            const quickBar = document.getElementById('quick-scene-bar');
+            select.innerHTML = '';
+            quickBar.innerHTML = '';
+
+            Object.values(appData.playlists).forEach(pl => {
+                // Opzione nel menu a tendina
+                const option = document.createElement('option');
+                option.value = pl.id;
+                option.textContent = `${pl.name} (${pl.tracks.length})`;
+                if (pl.id === appData.activePlaylistId) option.selected = true;
+                select.appendChild(option);
+
+                // Pulsante rapido per cambio scena veloce durante il gioco
+                const isActive = pl.id === appData.activePlaylistId;
+                const pill = document.createElement('button');
+                pill.onclick = () => switchPlaylist(pl.id, true);
+                pill.className = `px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition shrink-0 ${
+                    isActive 
+                    ? 'bg-brave-orange text-white shadow-md shadow-brave-orange/20' 
+                    : 'bg-brave-dark border border-gray-700 text-gray-300 hover:border-gray-500'
+                }`;
+                pill.textContent = pl.name;
+                quickBar.appendChild(pill);
+            });
+        }
+
+        function switchPlaylist(playlistId, autoPlayFirst = false) {
+            appData.activePlaylistId = playlistId;
+            currentTrackIndex = -1;
+            saveData();
+            renderTracks();
+            if (autoPlayFirst && appData.playlists[playlistId].tracks.length > 0) {
+                playTrack(0);
+            }
+        }
+
+        function openModal(modalId) {
+            const modal = document.getElementById(modalId);
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeModal(modalId) {
+            const modal = document.getElementById(modalId);
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function openNewPlaylistModal() {
+            openModal('new-playlist-modal');
+            const input = document.getElementById('new-playlist-name');
+            input.value = '';
+            input.focus();
+        }
+
+        function createNewPlaylist() {
+            const nameInput = document.getElementById('new-playlist-name');
+            const name = nameInput.value.trim();
+            if (!name) return;
+
+            const id = 'pl_' + Date.now();
+            appData.playlists[id] = {
+                id: id,
+                name: name,
+                tracks: []
+            };
+            appData.activePlaylistId = id;
+            currentTrackIndex = -1;
+
+            saveData();
+            renderPlaylistsDropdown();
+            renderTracks();
+            closeModal('new-playlist-modal');
+            showToast(`Playlist "${name}" creata!`);
+        }
+
+        function openRenamePlaylistModal() {
+            const currentPlaylist = appData.playlists[appData.activePlaylistId];
+            const input = document.getElementById('rename-playlist-input');
+            input.value = currentPlaylist.name;
+            openModal('rename-playlist-modal');
+            input.focus();
+        }
+
+        function saveRenamedPlaylist() {
+            const newName = document.getElementById('rename-playlist-input').value.trim();
+            if (!newName) return;
+
+            appData.playlists[appData.activePlaylistId].name = newName;
+            saveData();
+            renderPlaylistsDropdown();
+            renderTracks();
+            closeModal('rename-playlist-modal');
+            showToast("Playlist rinominata!");
+        }
+
+        function deleteCurrentPlaylist() {
+            const keys = Object.keys(appData.playlists);
+            if (keys.length <= 1) {
+                showToast("Devi mantenere almeno una playlist.", "error");
+                return;
+            }
+            const currentName = appData.playlists[appData.activePlaylistId].name;
+            delete appData.playlists[appData.activePlaylistId];
+            appData.activePlaylistId = Object.keys(appData.playlists)[0];
+            currentTrackIndex = -1;
+
+            saveData();
+            renderPlaylistsDropdown();
+            renderTracks();
+            showToast(`Playlist "${currentName}" eliminata.`);
+        }
+
+        // --- MODIFICA E RIORDINO BRANI ---
+        function openEditTrackModal(index) {
+            const playlist = appData.playlists[appData.activePlaylistId];
+            const track = playlist.tracks[index];
+            if (!track) return;
+
+            document.getElementById('edit-track-index').value = index;
+            document.getElementById('edit-track-title').value = track.title;
+            document.getElementById('edit-track-url').value = `https://www.youtube.com/watch?v=${track.id}`;
+            openModal('edit-track-modal');
+        }
+
+        function saveEditedTrack() {
+            const index = parseInt(document.getElementById('edit-track-index').value, 10);
+            const newTitle = document.getElementById('edit-track-title').value.trim();
+            const newUrl = document.getElementById('edit-track-url').value.trim();
+
+            const videoId = extractYouTubeID(newUrl);
+            if (!videoId) {
+                showToast("Link YouTube non valido.", "error");
+                return;
+            }
+
+            const playlist = appData.playlists[appData.activePlaylistId];
+            playlist.tracks[index].title = newTitle || `Brano (${videoId})`;
+            playlist.tracks[index].id = videoId;
+
+            saveData();
+            renderTracks();
+            closeModal('edit-track-modal');
+            showToast("Brano aggiornato!");
+
+            if (index === currentTrackIndex) {
+                playTrack(index);
+            }
+        }
+
+        function moveTrack(index, direction) {
+            const playlist = appData.playlists[appData.activePlaylistId];
+            const newIndex = index + direction;
+            if (newIndex < 0 || newIndex >= playlist.tracks.length) return;
+
+            const temp = playlist.tracks[index];
+            playlist.tracks[index] = playlist.tracks[newIndex];
+            playlist.tracks[newIndex] = temp;
+
+            if (currentTrackIndex === index) {
+                currentTrackIndex = newIndex;
+            } else if (currentTrackIndex === newIndex) {
+                currentTrackIndex = index;
+            }
+
+            saveData();
+            renderTracks();
+        }
+
+        function removeTrack(index) {
+            const playlist = appData.playlists[appData.activePlaylistId];
+            playlist.tracks.splice(index, 1);
+
+            if (index === currentTrackIndex) {
+                if (player && isPlayerReady) player.stopVideo();
+                currentTrackIndex = -1;
+                document.getElementById('current-track-title').textContent = "Nessun brano attivo";
+                document.getElementById('footer-title').textContent = "In attesa...";
+                document.getElementById('player-placeholder').classList.remove('hidden');
+            } else if (index < currentTrackIndex) {
+                currentTrackIndex--;
+            }
+
+            saveData();
+            renderTracks();
+            showToast("Brano rimosso");
+        }
+
+        // --- RENDERING & CONTROLLI RIPRODUZIONE ---
+        function renderTracks() {
+            const list = document.getElementById('tracks-list');
+            const playlist = appData.playlists[appData.activePlaylistId];
+            document.getElementById('track-count').textContent = `${playlist.tracks.length} Brani`;
+            renderPlaylistsDropdown();
+
+            if (playlist.tracks.length === 0) {
+                list.innerHTML = `
+                    <div class="flex flex-col items-center justify-center py-16 text-gray-500 px-4 text-center">
+                        <i data-lucide="music-2" class="w-10 h-10 mb-2 opacity-40"></i>
+                        <p class="text-sm">Nessun brano in questa scena.</p>
+                        <p class="text-xs mt-1">Incolla un link YouTube a sinistra per aggiungere musica o effetti sonori.</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            list.innerHTML = playlist.tracks.map((track, index) => {
+                const isPlaying = index === currentTrackIndex;
+                return `
+                    <div class="flex items-center justify-between p-3 hover:bg-brave-hover transition group ${isPlaying ? 'bg-brave-orange/10 border-l-4 border-brave-orange' : ''}">
+                        <div class="flex items-center gap-3 flex-1 min-w-0 cursor-pointer" onclick="playTrack(${index})">
+                            <div class="relative w-12 h-9 rounded-lg overflow-hidden bg-gray-800 shrink-0">
+                                <img src="https://img.youtube.com/vi/${track.id}/default.jpg" alt="thumb" class="w-full h-full object-cover">
+                                <div class="absolute inset-0 bg-black/40 flex items-center justify-center ${isPlaying ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} transition">
+                                    <i data-lucide="${isPlaying ? 'volume-2' : 'play'}" class="w-4 h-4 text-white fill-current"></i>
+                                </div>
+                            </div>
+                            <div class="min-w-0 flex-1 pr-2">
+                                <p class="text-sm font-medium truncate ${isPlaying ? 'text-brave-orange' : 'text-gray-100'}">${track.title}</p>
+                                <span class="text-xs text-gray-500">Traccia #${index + 1}</span>
+                            </div>
+                        </div>
+                        
+                        <!-- Azioni Brano: Riordina, Modifica, Rimuovi -->
+                        <div class="flex items-center gap-1 opacity-80 sm:opacity-40 group-hover:opacity-100 transition shrink-0">
+                            <button onclick="moveTrack(${index}, -1)" ${index === 0 ? 'disabled' : ''} class="p-1.5 text-gray-400 hover:text-white disabled:opacity-20 transition" title="Sposta su">
+                                <i data-lucide="chevron-up" class="w-4 h-4"></i>
+                            </button>
+                            <button onclick="moveTrack(${index}, 1)" ${index === playlist.tracks.length - 1 ? 'disabled' : ''} class="p-1.5 text-gray-400 hover:text-white disabled:opacity-20 transition" title="Sposta giù">
+                                <i data-lucide="chevron-down" class="w-4 h-4"></i>
+                            </button>
+                            <button onclick="openEditTrackModal(${index})" class="p-1.5 text-gray-400 hover:text-brave-orange transition" title="Modifica titolo o link">
+                                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                            </button>
+                            <button onclick="removeTrack(${index})" class="p-1.5 text-gray-400 hover:text-red-400 transition" title="Rimuovi brano">
+                                <i data-lucide="trash" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        function playTrack(index) {
+            const playlist = appData.playlists[appData.activePlaylistId];
+            if (!playlist || !playlist.tracks[index]) return;
+
+            currentTrackIndex = index;
+            const track = playlist.tracks[index];
+
+            document.getElementById('current-track-title').textContent = track.title;
+            document.getElementById('footer-title').textContent = track.title;
+            document.getElementById('current-playlist-badge').textContent = `Playlist: ${playlist.name}`;
+            document.getElementById('player-placeholder').classList.add('hidden');
+
+            if (isPlayerReady && player) {
+                player.loadVideoById(track.id);
+            }
+            renderTracks();
+        }
+
+        function playAll() {
+            const playlist = appData.playlists[appData.activePlaylistId];
+            if (playlist.tracks.length > 0) {
+                playTrack(isShuffle ? Math.floor(Math.random() * playlist.tracks.length) : 0);
+            }
+        }
+
+        function togglePlayPause() {
+            if (!isPlayerReady || !player) return;
+            if (currentTrackIndex === -1) {
+                playAll();
+                return;
+            }
+            const state = player.getPlayerState();
+            if (state === YT.PlayerState.PLAYING) {
+                player.pauseVideo();
+            } else {
+                player.playVideo();
+            }
+        }
+
+        function nextTrack() {
+            const playlist = appData.playlists[appData.activePlaylistId];
+            if (playlist.tracks.length === 0) return;
+
+            if (isShuffle) {
+                const randomIndex = Math.floor(Math.random() * playlist.tracks.length);
+                playTrack(randomIndex);
+            } else {
+                const nextIndex = (currentTrackIndex + 1) % playlist.tracks.length;
+                playTrack(nextIndex);
+            }
+        }
+
+        function prevTrack() {
+            const playlist = appData.playlists[appData.activePlaylistId];
+            if (playlist.tracks.length === 0) return;
+
+            const prevIndex = (currentTrackIndex - 1 + playlist.tracks.length) % playlist.tracks.length;
+            playTrack(prevIndex);
+        }
+        function toggleLoop() {
+            isLoopSingle = !isLoopSingle;
+            const btn = document.getElementById('loop-btn');
+            if (isLoopSingle) {
+                btn.classList.remove('text-gray-400');
+                btn.classList.add('text-brave-orange', 'bg-brave-orange/10');
+                showToast("Loop Scena attivato: il brano si ripeterà all'infinito");
+            } else {
+                btn.classList.add('text-gray-400');
+                btn.classList.remove('text-brave-orange', 'bg-brave-orange/10');
+                showToast("Loop Scena disattivato: passerà al brano successivo");
+            }
+        }
+
+        function toggleShuffle() {
+            isShuffle = !isShuffle;
+            const btn = document.getElementById('shuffle-btn');
+            if (isShuffle) {
+                btn.classList.remove('text-gray-400');
+                btn.classList.add('text-brave-orange');
+                showToast("Riproduzione casuale attivata");
+            } else {
+                btn.classList.add('text-gray-400');
+                btn.classList.remove('text-brave-orange');
+                showToast("Riproduzione casuale disattivata");
+            }
+        }
+
+        function toggleVideoVisibility() {
+            isAudioOnly = !isAudioOnly;
+            const iframe = document.getElementById('youtube-player');
+            const eyeText = document.getElementById('eye-text');
+            if (isAudioOnly) {
+                iframe.classList.add('opacity-0');
+                eyeText.textContent = "Mostra Video";
+            } else {
+                iframe.classList.remove('opacity-0');
+                eyeText.textContent = "Solo Audio";
+            }
+        }
+
+        // --- BARRA DI AVANZAMENTO & VOLUME ---
+        function startProgressTracker() {
+            if (progressInterval) clearInterval(progressInterval);
+            progressInterval = setInterval(() => {
+                if (isPlayerReady && player && typeof player.getCurrentTime === 'function') {
+                    const current = player.getCurrentTime() || 0;
+                    const total = player.getDuration() || 0;
+                    if (total > 0) {
+                        const percent = (current / total) * 100;
+                        document.getElementById('progress-bar').value = percent;
+                        document.getElementById('time-current').textContent = formatTime(current);
+                        document.getElementById('time-total').textContent = formatTime(total);
+                    }
+                }
+            }, 1000);
+        }
+
+        function seekTrack(percent) {
+            if (!isPlayerReady || !player) return;
+            const total = player.getDuration();
+            if (total > 0) {
+                player.seekTo((percent / 100) * total, true);
+            }
+        }
+
+        function setVolume(val) {
+            if (isPlayerReady && player) {
+                player.setVolume(val);
+            }
+        }
+
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = Math.floor(seconds % 60);
+            return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+        }
+
+        // --- BACKUP & RIPRISTINO ---
+        function exportData() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(appData, null, 2));
+            const downloadAnchor = document.createElement('a');
+            downloadAnchor.setAttribute("href", dataStr);
+            downloadAnchor.setAttribute("download", `bravetunes_backup_${new Date().toISOString().slice(0,10)}.json`);
+            document.body.appendChild(downloadAnchor);
+            downloadAnchor.click();
+            downloadAnchor.remove();
+            showToast("Backup scaricato!");
+        }
+
+        function importData(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const imported = JSON.parse(e.target.result);
+                    if (imported && imported.playlists) {
+                        appData = imported;
+                        saveData();
+                        renderPlaylistsDropdown();
+                        renderTracks();
+                        showToast("Playlist ripristinate con successo!");
+                    } else {
+                        showToast("File di backup non valido.", "error");
+                    }
+                } catch (err) {
+                    showToast("Errore nella lettura del file.", "error");
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        // --- NOTIFICHE TOAST ---
+        function copyServerCmd() {
+            const tempInput = document.createElement('input');
+            tempInput.value = 'python -m http.server 8000';
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            showToast("Comando copiato! Incollalo nel terminale nella cartella del file.");
+        }
+
+        function showToast(message, type = "info") {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const bgColor = type === "error" ? "bg-red-600" : "bg-gray-800 border border-gray-700";
+            toast.className = `${bgColor} text-white text-xs font-medium px-4 py-3 rounded-xl shadow-xl transition-all duration-300 transform translate-y-2 opacity-0`;
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
