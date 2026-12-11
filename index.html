@@ -50,28 +50,62 @@
             #pl-tools button { min-height: 44px; min-width: 44px; justify-content: center; }
         }
         #pl-menu-list { -webkit-overflow-scrolling: touch; }
+
+        /* ===== Layout telefono (< 768px): playlist -> aggiungi musica -> brani ===== */
+        @media (max-width: 767px) {
+            /* Le due colonne si "sciolgono": le schede diventano elementi della griglia e si riordinano */
+            #main-grid > .col-split { display: contents; }
+            #pl-card     { order: 1; }
+            #add-card    { order: 2; }
+            #tracks-card { order: 3; }
+            /* Il player YouTube resta attivo (serve per l'audio) ma fuori dallo schermo */
+            #player-card {
+                order: 4; position: fixed; left: -9999px; top: 0; width: 360px;
+                padding: 0 !important; margin: 0 !important; border: 0 !important;
+                pointer-events: none;
+            }
+            .m-hide { display: none !important; }
+
+            /* Aggiungi musica: due righe compatte (link / titolo + pulsante) */
+            #add-form { display: grid; grid-template-columns: 1fr auto; gap: .5rem; }
+            #add-form > div { margin: 0; }
+            #add-form label { display: none; }
+            #add-form .add-url-field { grid-column: 1 / -1; }
+            #add-form #track-url { height: 44px; min-height: 44px; resize: none; padding-top: 10px; padding-bottom: 10px; }
+            #add-form #track-title { height: 44px; }
+            #add-form #add-btn { margin-top: 0; width: auto; height: 44px; padding: 0 16px; }
+
+            #tracks-list { max-height: none !important; }
+        }
+        /* Barra in basso su telefono: titolo del brano sopra, poi avanzamento e controlli */
+        @media (max-width: 639px) {
+            #footer-controls { display: contents; }
+            #footer-title-wrap { display: flex !important; order: -1; width: 100%; justify-content: center; }
+            #footer-title { text-align: center; font-size: 13px; }
+            #footer-buttons { flex: none; }
+        }
     </style>
 </head>
 <body class="bg-brave-dark text-gray-100 min-h-screen flex flex-col font-sans antialiased selection:bg-brave-orange selection:text-white">
 
     <!-- Header -->
     <header class="border-b border-gray-800/80 bg-brave-card/80 backdrop-blur-md sticky top-0 z-30">
-        <div class="max-w-6xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="max-w-6xl mx-auto px-3 py-2 md:px-4 md:py-3.5 flex flex-nowrap md:flex-wrap items-center justify-between gap-2 md:gap-3">
             <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-brave-orange to-amber-500 flex items-center justify-center shadow-lg shadow-brave-orange/20">
-                    <i data-lucide="music" class="w-5 h-5 text-white"></i>
+                <div class="w-8 h-8 md:w-10 md:h-10 rounded-lg md:rounded-xl bg-gradient-to-tr from-brave-orange to-amber-500 flex items-center justify-center shadow-lg shadow-brave-orange/20">
+                    <i data-lucide="music" class="w-4 h-4 md:w-5 md:h-5 text-white"></i>
                 </div>
                 <div>
-                    <h1 class="font-bold text-lg tracking-tight flex items-center gap-2">
+                    <h1 class="font-bold text-base md:text-lg tracking-tight flex items-center gap-2">
                         BraveTunes
-                        <span class="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-brave-orange/20 text-brave-orange font-semibold">GDR Soundboard</span>
+                        <span class="hidden sm:inline-block text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-brave-orange/20 text-brave-orange font-semibold">GDR Soundboard</span>
                     </h1>
                     <p class="text-xs text-gray-400 hidden sm:block">Regia musicale senza pubblicità per sessioni di ruolo</p>
                 </div>
             </div>
 
             <!-- Azioni Backup / Ripristino & Cloud Sync -->
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-1.5 md:gap-2">
                 <!-- Pulsante Login / Stato Account Google -->
                 <button id="google-auth-btn" onclick="handleAuthClick()" class="p-2.5 rounded-xl bg-white hover:bg-gray-100 text-gray-900 font-medium transition flex items-center gap-2 text-sm shadow-sm">
                     <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24">
@@ -86,41 +120,63 @@
                     <img id="user-avatar" src="" alt="Avatar" class="w-6 h-6 rounded-full object-cover">
                     <span id="user-name" class="text-xs font-medium text-gray-200 hidden md:inline max-w-[110px] truncate">Utente</span>
                     <span id="sync-indicator" class="w-2 h-2 rounded-full bg-emerald-400" title="Sincronizzato nel Cloud"></span>
-                    <button onclick="syncNow()" title="Sincronizza ora con il cloud" class="text-gray-400 hover:text-brave-orange ml-1 transition">
+                    <button onclick="syncNow()" title="Sincronizza ora con il cloud" class="text-gray-400 hover:text-brave-orange ml-1 p-1 -m-1 transition">
                         <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
                     </button>
-                    <button onclick="logoutGoogle()" title="Disconnetti" class="text-gray-400 hover:text-red-400 ml-1 transition">
+                    <button onclick="logoutGoogle()" title="Disconnetti" class="hidden md:block text-gray-400 hover:text-red-400 ml-1 transition">
                         <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
                     </button>
                 </div>
-                <button onclick="showToast('💡 Per zero pubblicità su GitHub: clicca sul Leone di Brave -> Controlli avanzati -> Blocca tracker e annunci: Aggressivo')" title="Info Anti-Pubblicità Brave" class="p-2.5 rounded-xl bg-brave-orange/15 hover:bg-brave-orange/25 text-brave-orange transition flex items-center gap-1.5 text-sm">
+                <button onclick="showToast('💡 Per zero pubblicità su GitHub: clicca sul Leone di Brave -> Controlli avanzati -> Blocca tracker e annunci: Aggressivo')" title="Info Anti-Pubblicità Brave" class="p-2.5 rounded-xl bg-brave-orange/15 hover:bg-brave-orange/25 text-brave-orange transition hidden md:flex items-center gap-1.5 text-sm">
                     <i data-lucide="shield-check" class="w-4 h-4"></i>
                     <span class="hidden md:inline">Scudo Brave</span>
                 </button>
-                <button onclick="exportData()" title="Esporta Playlist (JSON)" class="p-2.5 rounded-xl bg-gray-800/80 hover:bg-gray-700 text-gray-300 transition flex items-center gap-2 text-sm">
+                <button onclick="exportData()" title="Esporta Playlist (JSON)" class="p-2.5 rounded-xl bg-gray-800/80 hover:bg-gray-700 text-gray-300 transition hidden md:flex items-center gap-2 text-sm">
                     <i data-lucide="download" class="w-4 h-4"></i>
                     <span class="hidden sm:inline">Backup</span>
                 </button>
-                <label title="Importa Playlist (JSON)" class="p-2.5 rounded-xl bg-gray-800/80 hover:bg-gray-700 text-gray-300 transition flex items-center gap-2 text-sm cursor-pointer">
+                <label title="Importa Playlist (JSON)" class="p-2.5 rounded-xl bg-gray-800/80 hover:bg-gray-700 text-gray-300 transition hidden md:flex items-center gap-2 text-sm cursor-pointer">
                     <i data-lucide="upload" class="w-4 h-4"></i>
                     <span class="hidden sm:inline">Ripristina</span>
                     <input type="file" id="import-file" accept=".json" class="hidden" onchange="importData(event)">
                 </label>
+
+                <!-- Menu compatto (solo telefono) -->
+                <div class="relative md:hidden" id="mobile-menu-wrap">
+                    <button type="button" onclick="toggleMobileMenu(event)" aria-label="Menu" aria-haspopup="true"
+                        class="w-9 h-9 flex items-center justify-center rounded-xl bg-gray-800/80 active:bg-gray-700 text-gray-300">
+                        <svg viewBox="0 0 24 24" class="w-5 h-5" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+                    </button>
+                    <div id="mobile-menu" class="hidden absolute right-0 top-full mt-2 w-56 bg-brave-card border border-gray-700 rounded-xl shadow-2xl p-1.5 z-50">
+                        <button type="button" onclick="closeMobileMenu(); exportData()" class="w-full text-left px-3 py-3 rounded-lg text-sm text-gray-200 active:bg-brave-hover flex items-center gap-2.5">
+                            <i data-lucide="download" class="w-4 h-4 text-gray-400"></i> Backup (scarica)
+                        </button>
+                        <button type="button" onclick="closeMobileMenu(); document.getElementById('import-file').click()" class="w-full text-left px-3 py-3 rounded-lg text-sm text-gray-200 active:bg-brave-hover flex items-center gap-2.5">
+                            <i data-lucide="upload" class="w-4 h-4 text-gray-400"></i> Ripristina da file
+                        </button>
+                        <button type="button" onclick="closeMobileMenu(); showToast('💡 Per zero pubblicità: clicca sul Leone di Brave -> Controlli avanzati -> Blocca tracker e annunci: Aggressivo')" class="w-full text-left px-3 py-3 rounded-lg text-sm text-gray-200 active:bg-brave-hover flex items-center gap-2.5">
+                            <i data-lucide="shield-check" class="w-4 h-4 text-brave-orange"></i> Scudo Brave
+                        </button>
+                        <button type="button" id="menu-logout" onclick="closeMobileMenu(); logoutGoogle()" class="hidden w-full text-left px-3 py-3 rounded-lg text-sm text-red-300 active:bg-brave-hover items-center gap-2.5">
+                            <i data-lucide="log-out" class="w-4 h-4"></i> Disconnetti
+                        </button>
+                    </div>
+                </div>
             </div>
         </div>
     </header>
 
     <!-- Notifica Toast personalizzata (sostituisce alert) -->
-    <div id="toast-container" class="fixed bottom-28 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+    <div id="toast-container" class="fixed bottom-40 md:bottom-28 inset-x-3 md:inset-x-auto md:right-4 z-50 flex flex-col items-end gap-2 pointer-events-none"></div>
 
     <!-- Contenuto Principale -->
-    <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6 grid grid-cols-1 md:grid-cols-12 gap-6 pb-32">
+    <main id="main-grid" class="flex-1 max-w-6xl w-full mx-auto px-3 py-3 md:px-4 md:py-6 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 pb-40 md:pb-32">
 
         <!-- Colonna Sinistra: Player Video/Audio & Aggiunta Brani -->
-        <div class="md:col-span-5 flex flex-col gap-6">
+        <div class="col-split md:col-span-5 flex flex-col gap-6">
 
-            <!-- Box Player YouTube -->
-            <div class="bg-brave-card rounded-2xl p-4 border border-gray-800 shadow-xl">
+            <!-- Box Player YouTube (su telefono resta attivo ma fuori schermo) -->
+            <div id="player-card" class="bg-brave-card rounded-2xl p-4 border border-gray-800 shadow-xl">
                 <div class="relative w-full aspect-video bg-black rounded-xl overflow-hidden shadow-inner">
                     <!-- Placeholder quando nessun video è in riproduzione -->
                     <div id="player-placeholder" class="absolute inset-0 flex flex-col items-center justify-center text-gray-500 p-4 text-center">
@@ -166,39 +222,39 @@
             </div>
 
             <!-- Form Aggiunta Brano -->
-            <div class="bg-brave-card rounded-2xl p-5 border border-gray-800 shadow-xl">
-                <h3 class="font-semibold text-sm uppercase tracking-wider text-gray-400 mb-4 flex items-center gap-2">
+            <div id="add-card" class="bg-brave-card rounded-2xl p-3 md:p-5 border border-gray-800 shadow-xl">
+                <h3 class="font-semibold text-sm uppercase tracking-wider text-gray-400 mb-4 hidden md:flex items-center gap-2">
                     <i data-lucide="plus-circle" class="w-4 h-4 text-brave-orange"></i>
                     Aggiungi Musica da YouTube
                 </h3>
 
-                <form onsubmit="handleAddTrack(event)" class="flex flex-col gap-3">
-                    <div>
+                <form id="add-form" onsubmit="handleAddTrack(event)" class="flex flex-col gap-3">
+                    <div class="add-url-field">
                         <label class="block text-xs text-gray-400 mb-1">Link YouTube (uno o più, uno per riga)</label>
-                        <textarea id="track-url" required rows="2" placeholder="https://www.youtube.com/watch?v=..."
+                        <textarea id="track-url" required rows="2" placeholder="Incolla uno o più link YouTube"
                             class="w-full bg-brave-dark border border-gray-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-brave-orange transition resize-y"></textarea>
                     </div>
 
                     <div>
                         <label class="block text-xs text-gray-400 mb-1">Titolo Personalizzato (Opzionale, solo per un singolo link)</label>
-                        <input type="text" id="track-title" placeholder="Es. Lo-Fi Beats per studiare"
+                        <input type="text" id="track-title" placeholder="Titolo (facoltativo)"
                             class="w-full bg-brave-dark border border-gray-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-brave-orange transition">
                     </div>
 
                     <button type="submit" id="add-btn" class="mt-2 w-full bg-brave-orange hover:bg-orange-600 text-white font-medium py-2.5 px-4 rounded-xl transition flex items-center justify-center gap-2 shadow-lg shadow-brave-orange/20">
                         <i data-lucide="plus" class="w-4 h-4"></i>
-                        <span>Aggiungi alla Playlist</span>
+                        <span>Aggiungi<span class="hidden md:inline"> alla Playlist</span></span>
                     </button>
                 </form>
             </div>
         </div>
 
         <!-- Colonna Destra: Gestione Playlist & Lista Brani -->
-        <div class="md:col-span-7 flex flex-col gap-4">
+        <div class="col-split md:col-span-7 flex flex-col gap-4">
 
             <!-- Selettore Playlist & Creazione Nuova -->
-            <div class="bg-brave-card rounded-2xl p-4 border border-gray-800 flex flex-col gap-3">
-                <div class="flex flex-wrap items-center justify-between gap-3">
+            <div id="pl-card" class="bg-brave-card rounded-2xl p-3 md:p-4 border border-gray-800 flex flex-col gap-3">
+                <div class="flex flex-wrap items-center justify-between gap-2 md:gap-3">
                     <div class="relative w-full md:w-auto md:flex-1 md:min-w-[220px]" id="pl-picker">
                         <button type="button" id="pl-picker-btn" onclick="togglePlaylistMenu()" aria-haspopup="listbox" aria-expanded="false"
                             class="w-full min-h-[48px] flex items-center gap-2.5 bg-brave-dark border border-gray-700 text-white rounded-xl px-3.5 py-2 text-base lg:text-sm font-medium text-left focus:outline-none focus:border-brave-orange active:bg-brave-hover transition">
@@ -242,22 +298,22 @@
             </div>
 
             <!-- Lista Brani della Playlist Attiva -->
-            <div class="bg-brave-card rounded-2xl border border-gray-800 flex-1 flex flex-col overflow-hidden min-h-[380px]">
-                <div class="px-5 py-3.5 border-b border-gray-800 flex flex-wrap items-center justify-between gap-2 bg-gray-900/40">
+            <div id="tracks-card" class="bg-brave-card rounded-2xl border border-gray-800 flex-1 flex flex-col overflow-hidden md:min-h-[380px]">
+                <div class="px-3 py-2.5 md:px-5 md:py-3.5 border-b border-gray-800 flex flex-wrap items-center justify-between gap-2 bg-gray-900/40">
                     <span class="text-xs font-semibold uppercase tracking-wider text-gray-400" id="track-count">0 Brani</span>
                     <div class="flex flex-wrap items-center gap-2">
                         <button onclick="toggleLoop()" id="loop-btn" class="p-1.5 rounded-lg text-gray-400 hover:text-white transition flex items-center gap-1 text-xs font-medium px-2" title="Ripeti brano in loop (Ideale per GDR)">
                             <i data-lucide="repeat-1" class="w-4 h-4"></i>
                             <span class="hidden sm:inline">Loop Scena</span>
                         </button>
-                        <button onclick="toggleShuffle()" id="shuffle-btn" data-toggle="shuffle" class="p-1.5 rounded-lg text-gray-400 hover:text-white transition" title="Riproduzione Casuale">
+                        <button onclick="toggleShuffle()" id="shuffle-btn" data-toggle="shuffle" class="m-hide p-1.5 rounded-lg text-gray-400 hover:text-white transition" title="Riproduzione Casuale">
                             <i data-lucide="shuffle" class="w-4 h-4"></i>
                         </button>
-                        <button onclick="toggleSimilar()" id="similar-btn" data-toggle="similar" class="p-1.5 rounded-lg text-gray-400 hover:text-white transition flex items-center gap-1 text-xs font-medium px-2" title="Alla fine della playlist continua con brani simili da YouTube (scelti a caso, fuori dalla playlist)">
+                        <button onclick="toggleSimilar()" id="similar-btn" data-toggle="similar" class="m-hide p-1.5 rounded-lg text-gray-400 hover:text-white transition flex items-center gap-1 text-xs font-medium px-2" title="Alla fine della playlist continua con brani simili da YouTube (scelti a caso, fuori dalla playlist)">
                             <i data-lucide="compass" class="w-4 h-4"></i>
                             <span class="hidden sm:inline">Simili</span>
                         </button>
-                        <button onclick="toggleFade()" data-toggle="fade" class="p-1.5 rounded-lg text-gray-400 hover:text-white transition flex items-center gap-1 text-xs font-medium px-2" title="Dissolvenza: il brano sfuma in uscita e il successivo entra in dissolvenza">
+                        <button onclick="toggleFade()" data-toggle="fade" class="m-hide p-1.5 rounded-lg text-gray-400 hover:text-white transition flex items-center gap-1 text-xs font-medium px-2" title="Dissolvenza: il brano sfuma in uscita e il successivo entra in dissolvenza">
                             <i data-lucide="audio-lines" class="w-4 h-4"></i>
                             <span class="hidden sm:inline">Fade</span>
                         </button>
@@ -265,7 +321,7 @@
                             <i data-lucide="search" class="w-3.5 h-3.5"></i>
                             <span>Trova video</span>
                         </button>
-                        <button onclick="document.getElementById('resolved-file').click()" class="text-xs bg-white/10 hover:bg-white/20 text-white px-3 py-1.5 rounded-lg font-medium transition flex items-center gap-1.5" title="Carica il file collegamenti.json creato dallo script da console di YouTube">
+                        <button onclick="document.getElementById('resolved-file').click()" class="m-hide text-xs bg-white/10 hover:bg-white/20 text-white px-3 py-1.5 rounded-lg font-medium transition flex items-center gap-1.5" title="Carica il file collegamenti.json creato dallo script da console di YouTube">
                             <i data-lucide="link" class="w-3.5 h-3.5"></i>
                             <span>Carica collegamenti</span>
                         </button>
@@ -281,7 +337,7 @@
                 <div id="suggestions-box" class="hidden border-b border-gray-800 px-5 py-2.5 bg-gray-900/20"></div>
 
                 <!-- Contenitore Scrollabile dei Brani -->
-                <div id="tracks-list" class="divide-y divide-gray-800/60 overflow-y-auto max-h-[500px] flex-1">
+                <div id="tracks-list" class="divide-y divide-gray-800/60 overflow-y-auto md:max-h-[500px] flex-1">
                     <!-- I brani verranno iniettati qui via JS -->
                 </div>
             </div>
@@ -302,12 +358,12 @@
             </div>
 
             <!-- Pulsanti Controllo -->
-            <div class="flex items-center justify-between">
-                <div class="w-1/3 hidden sm:flex items-center gap-2 overflow-hidden">
+            <div id="footer-controls" class="flex items-center justify-between">
+                <div id="footer-title-wrap" class="w-1/3 hidden sm:flex items-center gap-2 overflow-hidden">
                     <span id="footer-title" class="text-xs text-gray-300 truncate">In attesa...</span>
                 </div>
 
-                <div class="flex items-center justify-center gap-1 sm:gap-3 flex-1 sm:w-1/3">
+                <div id="footer-buttons" class="flex items-center justify-center gap-1 sm:gap-3 flex-1 sm:w-1/3">
                     <button onclick="toggleShuffle()" data-toggle="shuffle" class="p-2 rounded-lg text-gray-400 hover:text-white transition" title="Riproduzione casuale" aria-label="Casuale">
                         <i data-lucide="shuffle" class="w-5 h-5"></i>
                     </button>
@@ -605,12 +661,14 @@
             const profilePill = document.getElementById('user-profile-pill');
             if (user) {
                 loginBtn.classList.add('hidden');
+                const ml = document.getElementById('menu-logout'); if (ml) { ml.classList.remove('hidden'); ml.classList.add('flex'); }
                 profilePill.classList.remove('hidden');
                 profilePill.classList.add('flex');
                 document.getElementById('user-name').textContent = user.displayName || user.email || 'Master';
                 document.getElementById('user-avatar').src = user.photoURL || 'https://placehold.co/64x64/FB542B/ffffff?text=GM';
             } else {
                 loginBtn.classList.remove('hidden');
+                const ml = document.getElementById('menu-logout'); if (ml) { ml.classList.add('hidden'); ml.classList.remove('flex'); }
                 profilePill.classList.add('hidden');
                 profilePill.classList.remove('flex');
             }
@@ -1594,7 +1652,7 @@ Radical Face - Welcome Home, Son - Orchestral
             urlInput.value = '';
             titleInput.value = '';
             btn.disabled = false;
-            btn.innerHTML = `<i data-lucide="plus" class="w-4 h-4"></i><span>Aggiungi alla Playlist</span>`;
+            btn.innerHTML = `<i data-lucide="plus" class="w-4 h-4"></i><span>Aggiungi<span class="hidden md:inline"> alla Playlist</span></span>`;
             lucide.createIcons();
 
             let msg = toAdd.length === 1 ? "Brano aggiunto con successo!" : `${toAdd.length} brani aggiunti!`;
@@ -1711,6 +1769,12 @@ Radical Face - Welcome Home, Son - Orchestral
             document.getElementById('pl-picker-btn').setAttribute('aria-expanded', 'false');
             document.body.classList.remove('overflow-hidden');
         }
+        function toggleMobileMenu(e) { if (e) e.stopPropagation(); document.getElementById('mobile-menu').classList.toggle('hidden'); }
+        function closeMobileMenu() { const m = document.getElementById('mobile-menu'); if (m) m.classList.add('hidden'); }
+        document.addEventListener('click', e => {
+            const w = document.getElementById('mobile-menu-wrap');
+            if (w && !w.contains(e.target)) closeMobileMenu();
+        });
         function togglePlaylistMenu() { if (isMenuOpen()) closePlaylistMenu(); else openPlaylistMenu(); }
         document.addEventListener('keydown', e => { if (e.key === 'Escape' && isMenuOpen()) closePlaylistMenu(); });
 
@@ -2018,7 +2082,7 @@ Radical Face - Welcome Home, Son - Orchestral
                     <div class="flex flex-col items-center justify-center py-16 text-gray-500 px-4 text-center">
                         <i data-lucide="music-2" class="w-10 h-10 mb-2 opacity-40"></i>
                         <p class="text-sm">Nessun brano in questa scena.</p>
-                        <p class="text-xs mt-1">Incolla un link YouTube a sinistra per aggiungere musica o effetti sonori.</p>
+                        <p class="text-xs mt-1">Incolla un link YouTube nel riquadro «Aggiungi» per inserire musica o effetti sonori.</p>
                     </div>
                 `;
                 lucide.createIcons();
