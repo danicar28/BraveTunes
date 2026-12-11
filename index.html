@@ -56,8 +56,8 @@
             /* Le due colonne si "sciolgono": le schede diventano elementi della griglia e si riordinano */
             #main-grid > .col-split { display: contents; }
             #pl-card     { order: 1; }
-            #add-card    { order: 2; }
-            #tracks-card { order: 3; }
+            #tracks-card { order: 2; }
+            #add-card    { order: 3; }
             /* Il player YouTube resta attivo (serve per l'audio) ma fuori dallo schermo */
             #player-card {
                 order: 4; position: fixed; left: -9999px; top: 0; width: 360px;
@@ -1137,6 +1137,8 @@ Radical Face - Welcome Home, Son - Orchestral
         let runPlaylistId = null;
         // Dissolvenza (fade-out a fine brano, fade-in all'inizio del successivo)
         const FADE_SECONDS = 4;
+        const SWITCH_FADE_SECONDS = 2;   // durata del fade-out quando cambi brano a mano
+        let switchTimer = null;          // cambio brano in attesa che finisca il fade-out
         const FADE_STORAGE = 'bravetunes_fade';
         let fadeEnabled = false;
         try { fadeEnabled = localStorage.getItem(FADE_STORAGE) === '1'; } catch (e) {}
@@ -2144,12 +2146,18 @@ Radical Face - Welcome Home, Son - Orchestral
 
         function isPlayable(t) { return !!t && isValidId(t.id) && !brokenIds.has(t.id); }
 
-        function playTrack(index, playlistId = appData.activePlaylistId) {
+        function playTrack(index, playlistId = appData.activePlaylistId, skipFade = false) {
             const playlist = appData.playlists[playlistId];
             const track = playlist && playlist.tracks[index];
             if (!track) return;
             if (!isValidId(track.id)) {
                 showToast("Brano non ancora collegato a un video: usa 🔍 per cercarlo e ✏️ per incollare il link (oppure «Trova video»).", "error");
+                return;
+            }
+
+            // Dissolvenza attiva e musica in corso: prima sfuma il brano attuale, poi parte quello nuovo
+            if (!skipFade && fadeOutNeeded()) {
+                fadeOutThen(() => playTrack(index, playlistId, true));
                 return;
             }
 
@@ -2517,7 +2525,11 @@ Radical Face - Welcome Home, Son - Orchestral
             showToast(`Aggiunto a «${pl.name}»: ${t.title}`);
         }
 
-        function playSimilar(t, fromHistory = false) {
+        function playSimilar(t, fromHistory = false, skipFade = false) {
+            if (!skipFade && fadeOutNeeded()) {
+                fadeOutThen(() => playSimilar(t, fromHistory, true));
+                return;
+            }
             if (discovery.current && !fromHistory) {
                 discovery.history.push(discovery.current);
                 if (discovery.history.length > 30) discovery.history.shift();
@@ -2700,6 +2712,20 @@ Radical Face - Welcome Home, Son - Orchestral
             }, 100);
         }
 
+        // Vero se c'è musica in corso e la dissolvenza è attiva (quindi il cambio brano va sfumato)
+        function fadeOutNeeded() {
+            if (!fadeEnabled || !isPlayerReady || !player || typeof player.getPlayerState !== 'function') return false;
+            return player.getPlayerState() === YT.PlayerState.PLAYING && fadeFactor >= 0.05;
+        }
+
+        // Sfuma il brano attuale e poi esegue il cambio. Un nuovo cambio durante la sfumatura rimpiazza il precedente.
+        function fadeOutThen(action) {
+            clearTimeout(switchTimer);
+            const secs = Math.max(0.3, SWITCH_FADE_SECONDS * fadeFactor);
+            runFade(0, secs);
+            switchTimer = setTimeout(() => { switchTimer = null; action(); }, secs * 1000 + 50);
+        }
+
         // Prima di caricare un nuovo brano: parte in silenzio, poi sale (all'evento PLAYING)
         function prepareFadeIn() {
             if (!fadeEnabled) return;
@@ -2712,7 +2738,7 @@ Radical Face - Welcome Home, Son - Orchestral
 
         // Chiamata ogni mezzo secondo: avvia il fade-out negli ultimi secondi del brano
         function fadeTick(current, total) {
-            if (!fadeEnabled || !isPlayerReady || !player || !(total > 0)) return;
+            if (!fadeEnabled || switchTimer || !isPlayerReady || !player || !(total > 0)) return;
             if (typeof player.getPlayerState !== 'function' || player.getPlayerState() !== YT.PlayerState.PLAYING) return;
             const remaining = total - current;
             if (total >= FADE_SECONDS * 3 && remaining <= FADE_SECONDS) {
@@ -2728,7 +2754,7 @@ Radical Face - Welcome Home, Son - Orchestral
             if (!fadeEnabled) { cancelFade(); pendingFadeIn = false; fadeFactor = 1; fadeTarget = 1; applyVolume(); }
             setToggleStyle('fade', fadeEnabled);
             showToast(fadeEnabled
-                ? `Dissolvenza attiva: ${FADE_SECONDS} secondi di fade-out e fade-in tra un brano e l'altro (o a ogni giro del loop).`
+                ? `Dissolvenza attiva: ${FADE_SECONDS} secondi a fine brano e a ogni giro del loop; quando cambi brano a mano il brano sfuma in ${SWITCH_FADE_SECONDS} secondi e quello nuovo entra in dissolvenza.`
                 : "Dissolvenza disattivata");
         }
 
