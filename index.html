@@ -150,6 +150,7 @@
                         <p id="current-playlist-badge" class="text-xs text-brave-orange font-medium mt-0.5 truncate">Pronto per la riproduzione</p>
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">
+                        <button type="button" data-role="add-similar" onclick="addSimilarToPlaylist()" class="hidden px-3 py-1.5 rounded-lg bg-brave-orange/20 text-brave-orange hover:bg-brave-orange/30 text-xs font-medium transition whitespace-nowrap" title="Aggiungi questo brano alla playlist da cui sei partito">＋ Aggiungi alla playlist</button>
                         <a id="external-yt-link" href="#" target="_blank" rel="noopener noreferrer" class="hidden px-2.5 py-1.5 rounded-lg bg-brave-orange/20 text-brave-orange hover:bg-brave-orange/30 text-xs font-medium transition">
                             Apri su YT
                         </a>
@@ -294,6 +295,7 @@
                     oninput="onSeekInput(this.value)" onchange="seekTrack(this.value)"
                     class="flex-1 h-1.5 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-brave-orange">
                 <span id="time-total" class="w-10 font-mono">0:00</span>
+                <button type="button" data-role="add-similar" onclick="addSimilarToPlaylist()" class="hidden shrink-0 min-w-[36px] h-8 px-2 rounded-lg bg-brave-orange/20 text-brave-orange hover:bg-brave-orange/30 text-sm font-semibold transition" title="Aggiungi questo brano alla playlist da cui sei partito" aria-label="Aggiungi alla playlist">＋</button>
             </div>
 
             <!-- Pulsanti Controllo -->
@@ -1041,7 +1043,7 @@ Radical Face - Welcome Home, Son - Orchestral
         const SIMILAR_STORAGE = 'bravetunes_similar';
         let similarEnabled = false;
         try { similarEnabled = localStorage.getItem(SIMILAR_STORAGE) === '1'; } catch (e) {}
-        const discovery = { active: false, queue: [], played: new Set(), history: [], current: null, searching: false, fromPlaylistId: null };
+        const discovery = { active: false, queue: [], played: new Set(), history: [], current: null, searching: false, fromPlaylistId: null, added: new Set() };
         let runPlayed = new Set();   // brani già suonati in questo giro della playlist
         let runPlaylistId = null;
         // Dissolvenza (fade-out a fine brano, fade-in all'inizio del successivo)
@@ -2036,6 +2038,7 @@ Radical Face - Welcome Home, Son - Orchestral
                 pendingTrackId = track.id; // verrà avviato appena il player è pronto
             }
             renderTracks();
+            updateAddSimilarBtn();
         }
 
         function playAll() {
@@ -2340,6 +2343,41 @@ Radical Face - Welcome Home, Son - Orchestral
             return true;
         }
 
+        // Mostra il tasto "aggiungi" solo mentre suona un brano simile (e non ancora aggiunto)
+        function updateAddSimilarBtn() {
+            const show = discovery.active && !!discovery.current;
+            const added = show && discovery.added.has(discovery.current.id);
+            document.querySelectorAll('[data-role="add-similar"]').forEach(b => {
+                b.classList.toggle('hidden', !show);
+                b.disabled = !!added;
+                b.classList.toggle('opacity-60', !!added);
+                b.classList.toggle('cursor-default', !!added);
+                const footer = b.closest('footer');
+                b.textContent = added ? (footer ? '✓' : '✓ Aggiunto') : (footer ? '＋' : '＋ Aggiungi alla playlist');
+            });
+        }
+
+        // Aggiunge il brano simile in ascolto alla playlist da cui si è partiti (altrimenti quella aperta)
+        function addSimilarToPlaylist() {
+            const t = discovery.current;
+            if (!discovery.active || !t) return;
+            const pl = appData.playlists[discovery.fromPlaylistId] || getActivePlaylist();
+            if (!pl) { showToast("Nessuna playlist a cui aggiungerlo.", "error"); return; }
+            if (pl.tracks.some(x => x.id === t.id)) {
+                discovery.added.add(t.id);
+                updateAddSimilarBtn();
+                showToast(`Già presente in «${pl.name}».`);
+                return;
+            }
+            pl.tracks.push({ id: t.id, title: t.title, addedAt: Date.now() });
+            discovery.added.add(t.id);
+            saveData();
+            renderPlaylistsUI();
+            renderTracks();
+            updateAddSimilarBtn();
+            showToast(`Aggiunto a «${pl.name}»: ${t.title}`);
+        }
+
         function playSimilar(t, fromHistory = false) {
             if (discovery.current && !fromHistory) {
                 discovery.history.push(discovery.current);
@@ -2367,6 +2405,7 @@ Radical Face - Welcome Home, Son - Orchestral
             else pendingTrackId = t.id;
             renderTracks();
             renderPlaylistsUI();
+            updateAddSimilarBtn();
         }
 
         // ======================================================================
