@@ -86,6 +86,9 @@
                     <img id="user-avatar" src="" alt="Avatar" class="w-6 h-6 rounded-full object-cover">
                     <span id="user-name" class="text-xs font-medium text-gray-200 hidden md:inline max-w-[110px] truncate">Utente</span>
                     <span id="sync-indicator" class="w-2 h-2 rounded-full bg-emerald-400" title="Sincronizzato nel Cloud"></span>
+                    <button onclick="syncNow()" title="Sincronizza ora con il cloud" class="text-gray-400 hover:text-brave-orange ml-1 transition">
+                        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                    </button>
                     <button onclick="logoutGoogle()" title="Disconnetti" class="text-gray-400 hover:text-red-400 ml-1 transition">
                         <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
                     </button>
@@ -432,7 +435,7 @@
     <!-- Script Firebase SDK (Auth + Firestore) -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, signInWithCustomToken, signInWithRedirect, getRedirectResult } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         // Esponiamo le utility cloud a window per integrarle con il player
@@ -509,7 +512,7 @@
         // opts.clearKey = true: cancella anche la chiave YouTube salvata nel cloud.
         window.saveToCloud = async function(opts) {
             const user = window.cloudSync.user;
-            if (!user || !window.cloudSync.db) return;
+            if (!user || !window.cloudSync.db) return false;
             try {
                 setSyncStatus('syncing');
                 if (!appData.updatedAt) appData.updatedAt = Date.now();
@@ -527,11 +530,22 @@
                 else if (opts && opts.clearKey) data.ytApiKey = '';
                 await setDoc(userDocRef(user), data, { mergeFields: Object.keys(data) });
                 setSyncStatus('synced');
+                return true;
             } catch (e) {
                 console.error("Errore salvataggio cloud:", e);
                 setSyncStatus('error');
-                showToast("Impossibile salvare nel cloud.", "error");
+                showToast("Impossibile salvare nel cloud (" + (e.code || e.message) + ").", "error");
+                return false;
             }
+        };
+
+        // Sincronizzazione manuale: riavvia l'ascolto del cloud e rifà il confronto locale <-> cloud
+        window.syncNow = function() {
+            const user = window.cloudSync.user;
+            if (!user) { showToast("Accedi con Google per sincronizzare.", "error"); return; }
+            setSyncStatus('syncing');
+            startCloudListener(user);
+            showToast("Sincronizzazione con il cloud in corso…");
         };
 
         window.loginWithGoogle = async function() {
@@ -541,14 +555,25 @@
             }
             try {
                 const provider = new GoogleAuthProvider();
-                await signInWithPopup(window.cloudSync.auth, provider);
-                showToast("Accesso con Google effettuato! Playlist sincronizzate.");
+                try {
+                    await signInWithPopup(window.cloudSync.auth, provider);
+                    showToast("Accesso con Google effettuato! Playlist sincronizzate.");
+                } catch (popupErr) {
+                    // Su molti telefoni il popup viene bloccato: si ripiega sul login a pagina intera
+                    if (popupErr.code === 'auth/popup-blocked' || popupErr.code === 'auth/operation-not-supported-in-this-environment') {
+                        await signInWithRedirect(window.cloudSync.auth, provider);
+                        return;
+                    }
+                    throw popupErr;
+                }
             } catch (error) {
                 console.error("Errore login Google:", error);
                 if (error.code === 'auth/unauthorized-domain') {
                     showToast("Aggiungi il tuo dominio GitHub tra i domini autorizzati in Firebase Auth!", "error");
+                } else if (error.code === 'auth/popup-closed-by-user' || error.code === 'auth/cancelled-popup-request') {
+                    showToast("Accesso annullato.", "error");
                 } else {
-                    showToast("Accesso annullato o bloccato dal browser.", "error");
+                    showToast("Accesso non riuscito (" + (error.code || error.message) + ").", "error");
                 }
             }
         };
@@ -592,13 +617,19 @@
         }
 
         // Avvio automatico se l'utente ha già inserito la configurazione (o se fornita dall'ambiente)
-        window.addEventListener('DOMContentLoaded', () => {
+        window.addEventListener('DOMContentLoaded', async () => {
             if (typeof __firebase_config !== 'undefined' && __firebase_config) {
                 try {
-                    window.initFirebaseFromConfig(JSON.parse(__firebase_config));
+                    await window.initFirebaseFromConfig(JSON.parse(__firebase_config));
                 } catch (e) {}
             } else if (window.savedFirebaseConfig) {
-                window.initFirebaseFromConfig(window.savedFirebaseConfig);
+                await window.initFirebaseFromConfig(window.savedFirebaseConfig);
+            }
+            if (window.cloudSync.auth) {
+                getRedirectResult(window.cloudSync.auth).catch(err => {
+                    console.error("Errore login (redirect):", err);
+                    showToast("Accesso non riuscito (" + (err.code || err.message) + ").", "error");
+                });
             }
         });
     </script>
@@ -1152,7 +1183,7 @@ Radical Face - Welcome Home, Son - Orchestral
             input.value = '';
             if (!file) return;
             const reader = new FileReader();
-            reader.onload = () => {
+            reader.onload = async () => {
                 try {
                     const obj = JSON.parse(reader.result);
                     let n = 0;
@@ -1164,7 +1195,8 @@ Radical Face - Welcome Home, Son - Orchestral
                     if (changed) saveData();
                     renderPlaylistsUI();
                     renderTracks();
-                    showToast(changed ? `Collegati i brani trovati (${n} video nel file).` : `Nessun brano nuovo da collegare (${n} video nel file).`);
+                    const note = changed ? await cloudStatusNote() : '';
+                    showToast((changed ? `Collegati i brani trovati (${n} video nel file).` : `Nessun brano nuovo da collegare (${n} video nel file).`) + note);
                 } catch (e) {
                     showToast("File non valido: serve il collegamenti.json creato dallo script.", "error");
                 }
@@ -1270,6 +1302,41 @@ Radical Face - Welcome Home, Son - Orchestral
             if (window.cloudSync && window.cloudSync.user && window.saveToCloud) window.saveToCloud(clear ? { clearKey: true } : undefined);
         }
 
+        // Collegamenti (id YouTube) trovati da una parte e mancanti dall'altra: si copiano, non si perdono mai.
+        // Un brano si riconosce dal testo di ricerca "q". Restituisce true se ha modificato "target".
+        function adoptLinks(target, source) {
+            const known = {};
+            Object.values(source.playlists).forEach(pl => pl.tracks.forEach(t => {
+                if (t.q && isValidId(t.id) && !known[t.q]) known[t.q] = t;
+            }));
+            let changed = false;
+            Object.values(target.playlists).forEach(pl => pl.tracks.forEach(t => {
+                const k = t.q && !isValidId(t.id) && known[t.q];
+                if (k) {
+                    t.id = k.id;
+                    if (k.ytTitle) t.ytTitle = k.ytTitle;
+                    changed = true;
+                }
+            }));
+            return changed;
+        }
+
+        // Salva subito nel cloud (senza attendere il debounce). Restituisce true se è andato a buon fine.
+        async function flushCloud() {
+            clearTimeout(cloudSaveTimer);
+            if (!(window.cloudSync && window.cloudSync.user && window.saveToCloud)) return false;
+            return await window.saveToCloud();
+        }
+
+        // Messaggio da mostrare dopo aver collegato dei brani
+        async function cloudStatusNote() {
+            if (!(window.cloudSync && window.cloudSync.user)) {
+                return " ⚠️ Non sei collegato a Google: i collegamenti restano solo su questo dispositivo. Accedi per averli anche sul telefono.";
+            }
+            const ok = await flushCloud();
+            return ok ? " ☁️ Salvati nel tuo account Google." : " ⚠️ Non sono stati salvati nel cloud.";
+        }
+
         function applyRemoteData(remote, meta) {
             // Eco di una nostra scrittura ancora in volo: i dati locali sono già giusti
             if (meta && meta.hasPendingWrites) return;
@@ -1279,25 +1346,32 @@ Radical Face - Welcome Home, Son - Orchestral
             const incoming = normalizeData(remote);
             const remoteTs = incoming.updatedAt || 0;
             const localTs = appData.updatedAt || 0;
+            const first = cloudFirstSync;
+            cloudFirstSync = false;
 
-            if (cloudFirstSync) {
-                cloudFirstSync = false;
-                // Modifiche fatte offline/da sloggato più recenti del cloud: vincono quelle locali
-                if (localTs > remoteTs) {
-                    saveData();
-                    return;
-                }
-            } else if (remoteTs <= localTs) {
-                return; // niente di più nuovo del nostro stato
+            // 1) I collegamenti non si perdono in nessuna direzione, qualunque versione "vinca"
+            const localGotLinks = adoptLinks(appData, incoming);   // il cloud aveva link che qui mancavano
+            const cloudMissesLinks = adoptLinks(incoming, appData); // qui c'erano link che il cloud non ha
+
+            // 2) Chi è più recente decide il resto (ordine, playlist create/eliminate, ecc.)
+            const localWins = first ? localTs > remoteTs : remoteTs <= localTs;
+
+            if (localWins) {
+                if (localGotLinks) { persistLocal(); renderPlaylistsUI(); renderTracks(); }
+                if (first && localTs > remoteTs) saveData();          // aggiornamenti fatti offline: li carico nel cloud
+                else if (cloudMissesLinks) window.saveToCloud();      // il cloud va completato coi link locali
+                return;
             }
 
-            const needsPush = mergeDefaults(incoming); // aggiunge eventuali nuove playlist predefinite
+            const keepActive = appData.activePlaylistId;               // la playlist attiva resta quella di questo dispositivo
+            const needsPush = mergeDefaults(incoming);                 // aggiunge eventuali nuove playlist predefinite
+            if (keepActive && incoming.playlists[keepActive]) incoming.activePlaylistId = keepActive;
             appData = incoming;
             persistLocal();
             renderPlaylistsUI();
             renderTracks();
-            if (needsPush && window.saveToCloud) {
-                window.saveToCloud(); // riallinea il cloud con i default appena uniti (updatedAt invariato)
+            if ((needsPush || cloudMissesLinks) && window.saveToCloud) {
+                window.saveToCloud(); // riallinea il cloud (updatedAt invariato)
             }
         }
 
@@ -1645,7 +1719,7 @@ Radical Face - Welcome Home, Son - Orchestral
         function switchPlaylist(playlistId) {
             if (!appData.playlists[playlistId]) return;
             appData.activePlaylistId = playlistId;
-            saveData();
+            persistLocal();   // preferenza di questo dispositivo: non aggiorna updatedAt e non tocca il cloud
             renderPlaylistsUI();
             renderTracks();
         }
@@ -2222,7 +2296,8 @@ Radical Face - Welcome Home, Son - Orchestral
             saveData();
             renderTracks();
             if (stopped) showToast(stopped, "error");
-            showToast(`Collegati ${ok} brani` + (fail ? `, ${fail} non trovati` : '') + '. Controlla i titoli trovati sotto ogni brano.', fail && !ok ? "error" : "info");
+            const note = ok ? await cloudStatusNote() : '';
+            showToast(`Collegati ${ok} brani` + (fail ? `, ${fail} non trovati` : '') + '. Controlla i titoli trovati sotto ogni brano.' + note, fail && !ok ? "error" : "info");
         }
 
         // ======================================================================
@@ -2667,7 +2742,7 @@ Radical Face - Welcome Home, Son - Orchestral
             setTimeout(() => {
                 toast.classList.add('opacity-0');
                 setTimeout(() => toast.remove(), 300);
-            }, 3000);
+            }, Math.max(3000, Math.min(9000, message.length * 60)));
         }
     </script>
 </body>
