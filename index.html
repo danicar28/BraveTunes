@@ -230,6 +230,10 @@
                         <button onclick="toggleShuffle()" id="shuffle-btn" class="p-1.5 rounded-lg text-gray-400 hover:text-white transition" title="Riproduzione Casuale">
                             <i data-lucide="shuffle" class="w-4 h-4"></i>
                         </button>
+                        <button onclick="autoResolvePlaylist()" id="resolve-btn" class="hidden text-xs bg-brave-orange/15 hover:bg-brave-orange/25 text-brave-orange px-3 py-1.5 rounded-lg font-medium transition items-center gap-1.5" title="Trova automaticamente i video YouTube dei brani da collegare">
+                            <i data-lucide="search" class="w-3.5 h-3.5"></i>
+                            <span>Trova video</span>
+                        </button>
                         <button onclick="playAll()" class="text-xs bg-white/10 hover:bg-white/20 text-white px-3 py-1.5 rounded-lg font-medium transition flex items-center gap-1.5">
                             <i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i>
                             Avvia
@@ -308,13 +312,41 @@
     <!-- Modale Rinomina Playlist -->
     <div id="rename-playlist-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
         <div class="bg-brave-card border border-gray-700 rounded-2xl max-w-sm w-full p-6 shadow-2xl">
-            <h3 class="text-lg font-bold mb-1">Rinomina Playlist</h3>
-            <p class="text-xs text-gray-400 mb-4">Inserisci il nuovo nome per questa playlist.</p>
+            <h3 class="text-lg font-bold mb-1">Modifica Playlist</h3>
+            <p class="text-xs text-gray-400 mb-4">Cambia il nome o sposta la playlist in un'altra categoria.</p>
             <input type="text" id="rename-playlist-input"
-                class="w-full bg-brave-dark border border-gray-700 rounded-xl px-3.5 py-2.5 text-sm text-white mb-4 focus:outline-none focus:border-brave-orange">
+                class="w-full bg-brave-dark border border-gray-700 rounded-xl px-3.5 py-2.5 text-sm text-white mb-3 focus:outline-none focus:border-brave-orange">
+            <label class="block text-xs text-gray-400 mb-1">Categoria</label>
+            <select id="rename-playlist-category"
+                class="w-full bg-brave-dark border border-gray-700 rounded-xl px-3.5 py-2.5 text-sm text-white mb-4 focus:outline-none focus:border-brave-orange"></select>
             <div class="flex justify-end gap-2">
                 <button onclick="closeModal('rename-playlist-modal')" class="px-4 py-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-sm text-gray-300 transition">Annulla</button>
                 <button onclick="saveRenamedPlaylist()" class="px-4 py-2 rounded-xl bg-brave-orange hover:bg-orange-600 text-sm font-medium text-white transition">Salva</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modale ricerca automatica dei video (YouTube Data API) -->
+    <div id="api-key-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-brave-card border border-gray-700 rounded-2xl max-w-md w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <h3 class="text-lg font-bold mb-1">Trova i video automaticamente</h3>
+            <p class="text-xs text-gray-400 mb-3">Per ogni brano "da collegare" l'app cerca su YouTube il video corrispondente (solo video incorporabili) usando la YouTube Data API.</p>
+            <ol class="text-xs text-gray-400 mb-3 list-decimal pl-4 space-y-1">
+                <li>Nella Google Cloud Console abilita <b>YouTube Data API v3</b>.</li>
+                <li>Credenziali → Crea credenziali → <b>Chiave API</b> (gratuita).</li>
+                <li>Incollala qui sotto: resta solo in questo browser, non va nel cloud.</li>
+            </ol>
+            <input type="password" id="api-key-input" placeholder="Chiave API" autocomplete="off"
+                class="w-full bg-brave-dark border border-gray-700 rounded-xl px-3.5 py-2.5 text-sm text-white mb-3 focus:outline-none focus:border-brave-orange">
+            <label class="flex items-center gap-2 text-xs text-gray-300 mb-2 cursor-pointer">
+                <input type="checkbox" id="api-all" onchange="updateResolveEstimate()" class="accent-brave-orange">
+                Cerca in tutte le playlist (non solo quella attuale)
+            </label>
+            <p class="text-xs text-amber-400/90 mb-1" id="api-estimate"></p>
+            <p class="text-[11px] text-gray-500 mb-4">Ogni ricerca costa 100 unità; la quota gratuita è di 10.000 al giorno (circa 100 brani). Se finisce, riprova domani: i brani già trovati restano. Il risultato può non essere perfetto: sotto ogni brano vedrai il titolo del video trovato, così puoi controllare e correggere con ✏️.</p>
+            <div class="flex justify-end gap-2">
+                <button onclick="closeModal('api-key-modal')" class="px-4 py-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-sm text-gray-300 transition">Annulla</button>
+                <button onclick="runAutoResolve()" class="px-4 py-2 rounded-xl bg-brave-orange hover:bg-orange-600 text-sm font-medium text-white transition">Cerca</button>
             </div>
         </div>
     </div>
@@ -527,8 +559,9 @@
             { id: 'esplorazione',   label: 'Esplorazione',   emoji: '🧭' },
             { id: 'taverna',        label: 'Taverna',        emoji: '🍺' },
             { id: 'combattimento',  label: 'Combattimento',  emoji: '⚔️' },
+            { id: 'epica',          label: 'Epica',          emoji: '🛡️' },
             { id: 'investigazione', label: 'Investigazione', emoji: '🕯️' },
-            { id: 'felice',         label: 'Felice',         emoji: '🎉' },
+            { id: 'felice',         label: 'Allegra',        emoji: '🎉' },
             { id: 'triste',         label: 'Triste',         emoji: '🥀' },
             { id: 'altro',          label: 'Altre',          emoji: '📁' }
         ];
@@ -588,11 +621,61 @@
         const B = (key) => ({ id: BG3[key][0], title: BG3[key][1] + " · Baldur's Gate 3", addedAt: 0 });
         const TOOTH_AND_CLAW = { id: 'ivRmwJFQfmU', title: 'Tooth and Claw · Skyrim (Jeremy Soule)', addedAt: 0 };
 
+        // Elenco "Artista - Titolo" (uno per riga) -> brani da collegare a un video YouTube.
+        // q = testo usato per cercare il video; id resta null finché il brano non viene collegato.
+        const L = (text) => text.trim().split('\n')
+            .map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean)
+            .map(line => ({ id: null, title: line.replace(/,(?=\S)/g, ', '), q: line.replace(/,\s*/g, ' '), addedAt: 0 }));
+
         const DEFAULT_PLAYLISTS = [
             {
                 id: 'def_calma_riposo', category: 'calma', name: 'Riposo al campo',
-                tracks: [B('nightsong'), B('dreamWalk'), B('washDreams'), B('downRiver'), B('songBalduran')],
-                suggestions: ['Oblivion Watchman\'s Ease', 'Oblivion Wings of Kynareth', 'Oblivion Harvest Dawn', 'Skyrim Secunda', 'Skyrim Ancient Stones', 'Divinity Original Sin 2 Reflections from the Past']
+                tracks: [B('nightsong'), B('dreamWalk'), B('washDreams'), B('downRiver'), B('songBalduran'), ...L(`
+Marcin Przybyłowicz - Kaer Morhen
+Geoff Knorr - Arabia (The Medieval Era)
+Brian Tyler,Assassin's Creed - The British Empire
+Jeremy Soule - Harvest Dawn
+Jeremy Soule - Kyne's Peace
+Hristo Hristov - Morning Village
+Mikolai Stroinski - Spikeroog
+Austin Wintory,Assassin's Creed - For Those We Loved
+Austin Wintory - Three Days to Cross
+Adam Skorupa,Krzysztof Wierzynkiewicz - A Tavern On The Riverbank
+Justin Bell - Defiance Bay
+Aakaash Rao - Hollow Steel
+Adam Sporka,Jan Valta - Landscape Atmosphere 20
+Austin Wintory - Osteoglossum Bicirrhosum
+Ensemble Galilei - Iris
+Kristian Brastein - The Prayer
+Borislav Slavov - Path of the Godwoken
+Will Savino - Shelter at Last
+Jeremy Soule - Out of the Cold
+Alessandro Penna,Hjalmun The Bard - Heawood’s Hills
+Marc Streitenfeld - Sherwood Forest
+Howard Shore - Courage and Wisdom
+Mikolai Stroinski - After The Storm
+Mikolai Stroinski - Calm Before The Storm
+Borislav Slavov - I Want to Live - Classical Version
+Borislav Slavov - Divine's Lament
+Brad Derrick - Moons of Evening Star
+Krzysztof Wierzynkiewicz - A Nearly Peaceful Place
+Adam Skorupa - Peaceful Moments
+Piotr Musiał - The Banks Of The Sansretour
+Jeremy Soule - The Streets of Whiterun
+Justin Bell - Elmshore
+Inon Zur - City of Sails
+Borislav Slavov - A Part of Their Story
+Borislav Slavov - Reaper's Coast
+Borislav Slavov - Rivellon
+Borislav Slavov - Welcome to Fort Joy
+EA Games Soundtrack - The Dalish Elves' Encampment
+Kevin MacLeod - The Pyre
+Inon Zur - Hawke Family Theme
+Borislav Slavov - The Power - Orchestral Version
+Brad Derrick - Moth, Butterfly, and Torchbug
+Piotr Musiał - The Moon Over Mount Gorgon
+`)],
+                suggestions: ['Oblivion Watchman\'s Ease', 'Oblivion Wings of Kynareth', 'Skyrim Secunda', 'Skyrim Ancient Stones']
             },
             {
                 id: 'def_esplorazione_neutrale', category: 'esplorazione', name: 'Neutrale',
@@ -601,17 +684,77 @@
             },
             {
                 id: 'def_esplorazione_dark', category: 'esplorazione', name: 'Dark',
-                tracks: [B('colorsUnderdark'), B('lastLight'), B('shadowsCurse'), B('surgeryHope')],
-                suggestions: ['Skyrim Shadows and Echoes', 'Oblivion Tension', 'Divinity Original Sin 2 Symphony of the Void', 'Divinity Original Sin 2 Mysterious Trails']
+                tracks: [B('colorsUnderdark'), B('lastLight'), B('shadowsCurse'), B('surgeryHope'), B('cultAbsolute'), ...L(`
+Stuart Chatwood - Altar of Hope (Act 1)
+Paul Ruskay - Tombs of the Ancients Alt Mix
+Moonlynx - Spies in the Fog
+Sorastro - Regnum Mortis
+Dark Fantasy Studio - The forest
+Paul Ruskay - The Sea of Lost Souls
+Hans Zimmer - A Place Among the Stars
+`)],
+                suggestions: ['Skyrim Shadows and Echoes', 'Oblivion Tension', 'Divinity Original Sin 2 Mysterious Trails']
             },
             {
                 id: 'def_taverna', category: 'taverna', name: 'Locanda',
-                tracks: [B('bardDance'), B('oldTimeBard'), B('downRiver')],
-                suggestions: ['Skyrim A Winter\'s Tale', 'Skyrim The Bannered Mare', 'Skyrim Out of the Cold', 'Skyrim A Chance Meeting', 'Skyrim Around the Fire', 'Divinity Original Sin 2 Amber Ale', 'Divinity Original Sin 2 The Queen\'s High Seas Tavern Version', 'Baldur\'s Gate 3 Streets and Taverns']
+                tracks: [B('bardDance'), B('oldTimeBard'), B('downRiver'), ...L(`
+Pawel Blaszczak - Evening In The Tavern
+Jan Valta,Adam Sporka - Beer and Women
+Jeremy Soule - A Winter's Tale
+Marcin Przybyłowicz,Percival Schuttenbach - A Story You Won't Believe
+Percival Schuttenbach - Drink Up, There's More!
+Will Savino - Bulette Take the Liar
+Derek Fiechter,Brandon Fiechter - Hooded Rogue Inn
+Derek Fiechter - Black Wolf's Inn
+Justin Bell - The Fox and the Farmer
+Hans Zimmer - Two Hornpipes (Tortuga)
+Percival Schuttenbach - The Nightingale
+Borislav Slavov - The Queen's High Seas - Tavern Version
+Borislav Slavov - Amber Ale
+`)],
+                suggestions: ['Skyrim The Bannered Mare', 'Skyrim A Chance Meeting', 'Skyrim Around the Fire', 'Baldur\'s Gate 3 Streets and Taverns']
             },
             {
                 id: 'def_combattimento_semplice', category: 'combattimento', name: 'Semplice',
-                tracks: [B('oldTime'), B('twistedForce'), B('leadFights'), B('sixteenStrikes'), B('cunningCrits')],
+                tracks: [B('oldTime'), B('twistedForce'), B('leadFights'), B('sixteenStrikes'), B('cunningCrits'), B('oldTime2'), B('roadBaldur'), B('threatNether'), ...L(`
+Percival Schuttenbach,Marcin Przybyłowicz - Silver For Monsters...
+Jesse Hopkins - Bandit Fight (Mount and Blade Original Video Game Soundtrack)
+Nick Arundel - Arkham City Main Theme
+Brad Derrick - Weapons Drawn
+Jerry Goldsmith - The Fire Dragon
+Daniel Licht - Battle 3-4 Medley
+Ivan Duch - Baldur's Gate Siege
+Mikolai Stroinski - Commanding The Fury
+Mikolai Stroinski - Forged In Fire
+Mikolai Stroinski - The Night Of Long Fangs
+Mikolai Stroinski - Blood On The Cobblestones
+Jo Wandrini - To War!
+Dream Cave - Choirs of War
+Jeremy Soule - Tooth and Claw
+Brad Derrick - A Clash of Fang and Flame
+Jamie Christopherson - The Evil's Creatures
+Adam Skorupa,Krzysztof Wierzynkiewicz - Howl Of The White Wolf
+Piotr Musiał - Wine Wars
+Adam Skorupa,Krzysztof Wierzynkiewicz - Assassins Of Kings
+Adam Skorupa,Krzysztof Wierzynkiewicz - The Path Of A Kingslayer
+P.T. Adamczyk - Riches And Glory
+Jeremy Soule - Unbroken Road
+Mikolai Stroinski - The Black Clads
+EA Games Soundtrack - Darkspawn in the Wilds
+EA Games Soundtrack - Battle The Darkspawn Hordes
+EA Games Soundtrack - Dungeons and Dungeons
+EA Games Soundtrack - The Endless Wave of Hurlocks
+Borislav Slavov - The Battle for Divinity
+Borislav Slavov - Symphony of the Void
+Bear McCreary - God of War (From God of War Soundtrack)
+Marcin Przybyłowicz - Hearts Of Stone
+EA Games Soundtrack - To Kill An Ogre
+Piotr Musiał - For Honor! For Toussaint!
+Midnight Syndicate - Troubled Times
+Mikolai Stroinski - Like A Wounded Animal
+Marcin Przybyłowicz - Mystery Man
+Funcom Soundtrack,Knut Avenstroup Haugen - Adrift on an Ocean of Sand
+`)],
                 suggestions: ['Oblivion Fall of the Hammer', 'Oblivion March of the Marauders', 'Skyrim combat music']
             },
             {
@@ -621,8 +764,60 @@
             },
             {
                 id: 'def_combattimento_negativo', category: 'combattimento', name: 'Negativo',
-                tracks: [B('mindFlayer'), B('cultAbsolute'), B('elderBrain'), B('legacyBhaal'), B('threatNether')],
+                tracks: [B('mindFlayer'), B('cultAbsolute'), B('elderBrain'), B('legacyBhaal'), B('threatNether'), B('twistedForce'), ...L(`
+Danheim - Ivar's Revenge (Danish Viking Music)
+Krutikov Music - Nazgul Theme - Epic Version
+Lorenzo Ferrara - Girei
+Crescent Sun - Stalemate
+Lorenzo Ferrara - Zetsu Theme
+Lorenzo Ferrara - Akatsuki
+`)],
                 suggestions: ['Oblivion Death Knell', 'Skyrim Shadows and Echoes']
+            },
+            {
+                id: 'def_combattimento_positivo', category: 'combattimento', name: 'Positivo',
+                tracks: [B('oddsCast'), ...L(`
+Marcin Przybyłowicz - Thronebreaker
+Tyler Bates - Showtime, A-holes
+Geek Music - Onepiece - The Very, Very, Very Strongest - Main Theme
+Sonya Belousova,Giona Ostinelli - Geralt of Rivia
+Jeremy Soule - Watch the Skies
+Chance Thomas - Horse Lords of Norcrofts
+`)]
+            },
+            {
+                id: 'def_epica_negativa', category: 'epica', name: 'Negativa',
+                tracks: L(`
+Michael Ghelfi,Filip Melvan - The Eldritch Creature
+EA Games Soundtrack,Inon Zur - The Betrayal
+`)
+            },
+            {
+                id: 'def_epica_positiva', category: 'epica', name: 'Positiva',
+                tracks: L(`
+Chance Thomas - Lotro Legacy
+Mikolai Stroinski - How About A Round Of Gwent?
+Hans Zimmer - Jack Sparrow
+Evan Call - Journey of a Lifetime ~ Frieren Main Theme
+Trevor Morris - Val Royeaux
+Two Steps from Hell,Thomas Bergersen - Flight Of The Silverbird
+Trevor Morris - Return To Skyhold
+`)
+            },
+            {
+                id: 'def_epica_neutra', category: 'epica', name: 'Neutra',
+                tracks: L(`
+Roman Heuser - The Old Camp (from: Gothic)
+Trevor Morris - Orlais Theme
+Bear McCreary - Khazad-dûm
+Bear McCreary,Eivør - God of War Ragnarök (From God of War Ragnarök Soundtrack) (feat. Eivør)
+Bill Brown - Expedition March
+Brian Tyler,Assassin's Creed - Assassin's Creed IV Black Flag Main Theme
+Geek Music - Onepiece - Overtaken - Main Theme
+EA Games Soundtrack - Human Nobility
+Ramin Djawadi - The King's Arrival
+Phantasia Music - Fatherland
+`)
             },
             {
                 id: 'def_investigazione', category: 'investigazione', name: 'Indagine',
@@ -630,23 +825,101 @@
                 suggestions: ['Skyrim Shadows and Echoes', 'Oblivion Tension', 'Divinity Original Sin 2 Mysterious Trails']
             },
             {
-                id: 'def_felice_festa', category: 'felice', name: 'Festa',
-                tracks: [B('bardDance'), B('oldTimeBard'), B('roadBaldur')],
-                suggestions: ['Skyrim The Streets of Whiterun', 'Oblivion All\'s Well', 'Oblivion Glory of Cyrodiil', 'Divinity Original Sin 2 Dancing with the Source', 'Divinity Original Sin 2 Mead, Gold and Blood']
+                id: 'def_investigazione_mistero', category: 'investigazione', name: 'Mistero',
+                tracks: L(`
+Jesper Kyd - The Elven Ruins
+Paul Ruskay - Torin Crater Ambient
+Paul Ruskay - The Exile's Lament
+Ziggurath - Whirling, Swirling and Demented
+Jesper Kyd,Assassin's Creed - City of Rome
+Bill Brown - Forest Calling
+Aakaash Rao - Limbo (Bonus Track)
+`)
             },
             {
-                id: 'def_felice_trionfo', category: 'felice', name: 'Trionfo',
-                tracks: [B('mainIII'), B('powerCredits'), B('powerChoral')],
-                suggestions: ['Oblivion Reign of the Septims', 'Skyrim Dragonborn', 'Divinity Original Sin 2 Rivellon']
+                id: 'def_investigazione_tensione', category: 'investigazione', name: 'Tensione',
+                tracks: L(`
+EA Games Soundtrack - Elves At The Mercy Of Man
+Brian Tyler,Assassin's Creed - Meet the Sage
+David Arnold & Michael Price - The Game is On
+Secession Studios - Demise of a Nation
+Austin Wintory,Assassin's Creed - You've Stolen Your Last Shilling
+Austin Wintory,Assassin's Creed - The Churning Seas of London
+Marcin Przybyłowicz - I Name Thee Dea And Embrace Thee As My Daughter
+EA Games Soundtrack - Mages In Their Chantry
+Elitsa Alexandrova,Assassin's Creed - Prosperity and Decay
+Lorne Balfe,Assassin's Creed - A Heated Discussion
+Marcin Przybyłowicz - Shadows And Conspiracies
+Daniel Licht - Intro the Return
+Austin Wintory - Thunder Before Lightning
+Krzysztof Wierzynkiewicz - Nocturnal Forest
+EA Games Soundtrack - The Dalish
+Brian D'Oliveira - Enter the Bestiary
+Justin Bell - Twin Elms
+Mikolai Stroinski - Plots And Intrigues
+Marcin Przybyłowicz - Forbidden Forest
+P.T. Adamczyk - Sea Dogs
+Trevor Morris - Champions Of The Just
+Bear McCreary - Witch of the Woods (From God of War Soundtrack)
+Krzysztof Wierzynkiewicz - Vergen By Night
+Marcin Przybyłowicz - Wind In The Caroberta Woods
+Borislav Slavov - Quirky Bones
+Olivier Deriviere - In Shock
+Olivier Deriviere - Plague Tale
+`)
+            },
+            {
+                id: 'def_allegra', category: 'felice', name: 'Allegra',
+                tracks: [B('bardDance'), B('oldTimeBard'), B('roadBaldur'), B('mainIII'), B('powerCredits'), B('powerChoral'), ...L(`
+P.T. Adamczyk - No Place Like Home
+Raison Varner - The Unassuming Happy Docks
+Bear McCreary - Durin IV
+Mark Mancina - Someday
+Lorne Balfe,Assassin's Creed - Beer and Friends
+Chance Thomas - The House of Tom Bombadil
+Chance Thomas - Hills of the Shire
+Chance Thomas - Party in the Shire
+Bill Brown - Merchant Ships from the East
+Bill Brown - Dance at the Festival
+Colm R. McGuinness - Tangled - Kingdom Dance (Tavern Edition)
+Evan Call - A Well-Earned Celebration
+Hans Zimmer - Two Hornpipes (Tortuga)
+Jeremy Soule - Sunrise of Flutes
+Enaid,Diane Arkenstone - Road to Camelot
+`)],
+                suggestions: ['Skyrim The Streets of Whiterun', 'Oblivion All\'s Well', 'Oblivion Glory of Cyrodiil', 'Divinity Original Sin 2 Dancing with the Source']
+            },
+            {
+                id: 'def_allegra_comica', category: 'felice', name: 'Comica',
+                tracks: L(`
+Sea of Thieves - Maiden Voyage - Original Game Soundtrack
+Raison Varner - The Unassuming Happy Docks
+`)
             },
             {
                 id: 'def_triste_malinconia', category: 'triste', name: 'Malinconia',
-                tracks: [B('wantLiveInstr'), B('wantLiveClassic'), B('weepingDawn')],
-                suggestions: ['Skyrim From Past to Present', 'Divinity Original Sin 2 Divine\'s Lament', 'Divinity Original Sin 2 Sing for Me Lohse Version']
+                tracks: [B('wantLiveInstr'), B('wantLiveClassic'), B('weepingDawn'), B('lastLight'), B('lastShelter'), ...L(`
+Ramin Djawadi - Winterfell - From The Game Of Thrones: Season 2 Soundtrack
+August Wilhelmsson - Now Is The Time To Leave
+Michael Giacchino - Jyn Erso & Hope Suite
+Leon Alex - Davy Jones Theme (Pirates of the Caribbean)
+Jesse Hopkins - Uncertain Homestead - Mount and Blade Original Video Game Soundtrack
+Hildur Guðnadóttir - Bathroom Dance
+Ramin Djawadi - A Lannister Always Pays His Debts
+Justin Bell - Burial Isle
+Johannes Bornlöf - Hunger, Thirst
+Mikolai Stroinski - Fate Calls
+FlyByNo - Terra Amata
+Gustavo Santaolalla - The Last of Us
+Marcin Przybyłowicz - The Vagabond
+`)],
+                suggestions: ['Skyrim From Past to Present', 'Divinity Original Sin 2 Divine\'s Lament']
             },
             {
-                id: 'def_triste_lutto', category: 'triste', name: 'Lutto e requiem',
-                tracks: [B('grandDesign'), B('songBalduran'), B('lastLight')],
+                id: 'def_triste_lutto', category: 'triste', name: 'Commovente',
+                tracks: [B('grandDesign'), B('songBalduran'), B('lastLight'), ...L(`
+Radical Face - Welcome Home, Son - Orchestral
+`)],
                 suggestions: ['Skyrim From Past to Present', 'Divinity Original Sin 2 Divine\'s Lament']
             }
         ];
@@ -656,7 +929,13 @@
         // Versione dei default: aumentala quando aggiungi NUOVE playlist predefinite.
         // Chi ha già quella versione non riceve nulla di nuovo; chi ne ha una più vecchia
         // riceve solo le playlist mancanti. Le playlist esistenti non vengono mai toccate.
-        const DEFAULTS_VERSION = 1;
+        const DEFAULTS_VERSION = 2;
+
+        // Playlist "Felice" della versione 1: se non le hai mai toccate vengono unite in "Allegra"
+        const V1_FELICE = {
+            def_felice_festa:   ['wk7xOKXw5wA', 'Zj8cCfnP_hQ', 'cnEnpSdvtbY'],
+            def_felice_trionfo: ['KMmpEAop5I0', 'aWmvVEm5SC8', '0U-wHyT1zbM']
+        };
 
         // Vecchie playlist predefinite (pre-1.0): vengono rimosse SOLO se identiche all'originale,
         // cioè mai modificate dall'utente.
@@ -686,6 +965,9 @@
         let isLoopSingle = true; // Attivo di default per le sessioni GDR!
         let isAudioOnly = false;
         let isSeeking = false;
+        let userPaused = false;      // true se la pausa l'ha voluta l'utente (non il browser in background)
+        let resolving = false;       // ricerca automatica dei video in corso
+        let wasPlayingBeforeHide = false;
         let progressInterval = null;
         let consecutiveErrors = 0;
         let cloudFirstSync = false;
@@ -714,6 +996,13 @@
         }
 
         // ---- Normalizzazione e merge dei default ------------------------------
+        function normTrack(t) {
+            const o = { id: isValidId(t.id) ? t.id : null, title: String(t.title || t.q || t.id), addedAt: Number(t.addedAt) || 0 };
+            if (t.q) o.q = String(t.q);
+            if (t.ytTitle) o.ytTitle = String(t.ytTitle);
+            return o;
+        }
+
         function normalizeData(d) {
             const out = {
                 activePlaylistId: d && d.activePlaylistId || null,
@@ -732,7 +1021,7 @@
                     name: String(p.name || 'Senza nome'),
                     category: p.category || undefined,
                     tracks: Array.isArray(p.tracks)
-                        ? p.tracks.filter(t => t && isValidId(t.id)).map(t => ({ id: t.id, title: String(t.title || t.id), addedAt: Number(t.addedAt) || 0 }))
+                        ? p.tracks.filter(t => t && (isValidId(t.id) || (t.title && t.q))).map(normTrack)
                         : []
                 };
                 if (!out.playlists[id].category) delete out.playlists[id].category;
@@ -740,7 +1029,20 @@
             return out;
         }
 
-        // Aggiunge le playlist predefinite mancanti. Restituisce true se ha modificato i dati.
+        // Aggiunge le playlist predefinite mancanti e, al cambio di versione, i nuovi brani
+        // alle playlist già presenti. Solo aggiunte: non toglie e non modifica nulla di tuo.
+        function appendMissingTracks(pl, defTracks) {
+            const ids = new Set(), qs = new Set();
+            pl.tracks.forEach(t => { if (t.id) ids.add(t.id); if (t.q) qs.add(t.q); });
+            defTracks.forEach(dt => {
+                if ((dt.id && ids.has(dt.id)) || (dt.q && qs.has(dt.q))) return;
+                pl.tracks.push(clone(dt));
+                if (dt.id) ids.add(dt.id);
+                if (dt.q) qs.add(dt.q);
+            });
+        }
+
+        // Restituisce true se ha modificato i dati.
         function mergeDefaults(data) {
             let changed = false;
 
@@ -757,10 +1059,23 @@
             }
 
             if ((data.defaultsVersion || 0) < DEFAULTS_VERSION) {
+                // v1 -> v2: "Felice" diventa "Allegra" (le vecchie due playlist, se intatte, vengono unite lì)
+                Object.keys(V1_FELICE).forEach(id => {
+                    const pl = data.playlists[id];
+                    const ids = V1_FELICE[id];
+                    if (pl && pl.tracks.length === ids.length && pl.tracks.every((t, i) => t.id === ids[i])) {
+                        delete data.playlists[id];
+                    }
+                });
+                const lutto = data.playlists.def_triste_lutto;
+                if (lutto && lutto.name === 'Lutto e requiem') lutto.name = 'Commovente';
+
                 DEFAULT_PLAYLISTS.forEach(def => {
                     if (data.deletedDefaults.includes(def.id)) return;   // l'utente l'aveva eliminata
                     if (!data.playlists[def.id]) {
                         data.playlists[def.id] = defaultPlaylistCopy(def);
+                    } else {
+                        appendMissingTracks(data.playlists[def.id], def.tracks);
                     }
                 });
                 data.defaultsVersion = DEFAULTS_VERSION;
@@ -845,6 +1160,8 @@
             lucide.createIcons();
             loadYouTubeAPI();
 
+            initMediaSession();
+
             // Rotellina del mouse sulle barre delle playlist = scorrimento orizzontale
             ['category-bar', 'sub-bar'].forEach(id => {
                 const el = document.getElementById(id);
@@ -925,8 +1242,14 @@
                 document.getElementById('player-placeholder').classList.add('hidden');
                 document.getElementById('external-yt-link').classList.add('hidden');
                 setPlayIcon(true);
+                setMediaState('playing');
             } else if (event.data === YT.PlayerState.PAUSED) {
                 setPlayIcon(false);
+                setMediaState('paused');
+                // App in background e pausa che non hai chiesto tu: il browser ha fermato il video, riproviamo
+                if (document.hidden && !userPaused && currentTrackIndex !== -1) {
+                    setTimeout(() => { if (!userPaused && player && document.hidden) player.playVideo(); }, 300);
+                }
             } else if (event.data === YT.PlayerState.ENDED) {
                 if (isLoopSingle && currentTrackIndex !== -1) {
                     // Riavvia subito lo stesso brano in loop continuo
@@ -1080,13 +1403,14 @@
                 if (!group.length) return;
                 const isActive = cat.id === activeCat;
                 const pill = document.createElement('button');
-                pill.onclick = () => { if (!isActive) switchPlaylist(group[0].id, true); };
+                pill.onclick = () => { if (!isActive) switchPlaylist(group[0].id); };
                 pill.className = `px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition shrink-0 ${
                     isActive
                     ? 'bg-brave-orange text-white shadow-md shadow-brave-orange/20'
                     : 'bg-brave-dark border border-gray-700 text-gray-300 hover:border-gray-500'
                 }`;
-                pill.textContent = `${cat.emoji} ${cat.label}`;
+                const pp = playingPlaylistId && appData.playlists[playingPlaylistId];
+                pill.textContent = `${pp && plCategory(pp) === cat.id ? '🔊 ' : ''}${cat.emoji} ${cat.label}`;
                 catBar.appendChild(pill);
             });
 
@@ -1097,28 +1421,25 @@
             siblings.forEach(pl => {
                 const isActive = pl.id === appData.activePlaylistId;
                 const pill = document.createElement('button');
-                pill.onclick = () => { if (!isActive) switchPlaylist(pl.id, true); };
+                pill.onclick = () => { if (!isActive) switchPlaylist(pl.id); };
                 pill.className = `px-3 py-1 rounded-full text-xs whitespace-nowrap transition shrink-0 ${
                     isActive
                     ? 'bg-white/15 text-white border border-brave-orange'
                     : 'bg-transparent border border-gray-700 text-gray-400 hover:text-gray-200 hover:border-gray-500'
                 }`;
-                pill.textContent = `${pl.name} · ${pl.tracks.length}`;
+                pill.textContent = `${pl.id === playingPlaylistId ? '🔊 ' : ''}${pl.name} · ${pl.tracks.length}`;
                 subBar.appendChild(pill);
             });
         }
 
-        function switchPlaylist(playlistId, autoPlayFirst = false) {
+        // Cambiare playlist NON tocca la riproduzione: la musica in corso continua
+        // (o resta in pausa). Per ascoltare un brano della nuova playlist cliccalo o premi "Avvia".
+        function switchPlaylist(playlistId) {
             if (!appData.playlists[playlistId]) return;
             appData.activePlaylistId = playlistId;
             saveData();
             renderPlaylistsUI();
             renderTracks();
-            if (autoPlayFirst) {
-                const tracks = appData.playlists[playlistId].tracks;
-                const first = tracks.findIndex(t => !brokenIds.has(t.id));
-                if (first !== -1) playTrack(first, playlistId);
-            }
         }
 
         function openModal(modalId) {
@@ -1165,6 +1486,9 @@
             const currentPlaylist = getActivePlaylist();
             const input = document.getElementById('rename-playlist-input');
             input.value = currentPlaylist.name;
+            const catSel = document.getElementById('rename-playlist-category');
+            catSel.innerHTML = CATEGORIES.map(c => `<option value="${c.id}">${esc(c.emoji + ' ' + c.label)}</option>`).join('');
+            catSel.value = plCategory(currentPlaylist);
             openModal('rename-playlist-modal');
             input.focus();
         }
@@ -1174,11 +1498,12 @@
             if (!newName) return;
 
             getActivePlaylist().name = newName;
+            getActivePlaylist().category = document.getElementById('rename-playlist-category').value;
             saveData();
             renderPlaylistsUI();
             renderTracks();
             closeModal('rename-playlist-modal');
-            showToast("Playlist rinominata!");
+            showToast("Playlist aggiornata!");
         }
 
         function deleteCurrentPlaylist() {
@@ -1239,7 +1564,7 @@
 
             document.getElementById('edit-track-index').value = index;
             document.getElementById('edit-track-title').value = track.title;
-            document.getElementById('edit-track-url').value = `https://www.youtube.com/watch?v=${track.id}`;
+            document.getElementById('edit-track-url').value = track.id ? `https://www.youtube.com/watch?v=${track.id}` : '';
             openModal('edit-track-modal');
         }
 
@@ -1255,8 +1580,9 @@
             }
 
             const playlist = getActivePlaylist();
-            playlist.tracks[index].title = newTitle || `Brano (${videoId})`;
+            playlist.tracks[index].title = newTitle || playlist.tracks[index].title || `Brano (${videoId})`;
             playlist.tracks[index].id = videoId;
+            delete playlist.tracks[index].ytTitle;   // collegato a mano: il titolo trovato in automatico non vale più
             brokenIds.delete(videoId);
 
             saveData();
@@ -1345,7 +1671,7 @@
         const MOOD_QUERY = {
             calma: 'calm peaceful', esplorazione: 'exploration', taverna: 'tavern inn',
             combattimento: 'combat battle', investigazione: 'mystery suspense',
-            felice: 'happy victory', triste: 'sad emotional'
+            felice: 'happy cheerful', epica: 'epic cinematic', triste: 'sad emotional'
         };
         const MOOD_EXTRA = {
             def_esplorazione_dark: 'dark', def_combattimento_epico: 'epic',
@@ -1397,7 +1723,11 @@
             const list = document.getElementById('tracks-list');
             const playlist = getActivePlaylist();
             if (!playlist) return;
-            document.getElementById('track-count').textContent = `${playlist.tracks.length} Brani`;
+            const unresolvedCount = playlist.tracks.filter(t => !isValidId(t.id)).length;
+            document.getElementById('track-count').textContent = `${playlist.tracks.length} Brani` + (unresolvedCount ? ` · ${unresolvedCount} da collegare` : '');
+            const resolveBtn = document.getElementById('resolve-btn');
+            resolveBtn.classList.toggle('hidden', unresolvedCount === 0);
+            resolveBtn.classList.toggle('flex', unresolvedCount > 0);
             renderPlaylistsUI();
             renderSuggestions();
 
@@ -1415,34 +1745,44 @@
 
             list.innerHTML = playlist.tracks.map((track, index) => {
                 const isPlaying = playingPlaylistId === playlist.id && index === currentTrackIndex;
-                const broken = brokenIds.has(track.id);
-                const thumb = isValidId(track.id)
-                    ? `<img src="https://img.youtube.com/vi/${track.id}/default.jpg" alt="thumb" class="w-full h-full object-cover ${broken ? 'opacity-30' : ''}">`
+                const unresolved = !isValidId(track.id);
+                const broken = !unresolved && brokenIds.has(track.id);
+                const thumb = unresolved
+                    ? `<div class="w-full h-full flex items-center justify-center text-gray-500"><i data-lucide="search" class="w-4 h-4"></i></div>`
+                    : `<img src="https://img.youtube.com/vi/${track.id}/default.jpg" alt="thumb" class="w-full h-full object-cover ${broken ? 'opacity-30' : ''}">`;
+                let sub;
+                if (unresolved) sub = `<span class="text-xs text-amber-400/80">🔗 Da collegare a un video YouTube</span>`;
+                else if (broken) sub = `<span class="text-xs text-red-400">⚠ Non riproducibile (rimosso o embed bloccato)</span>`;
+                else if (track.ytTitle) sub = `<span class="text-xs text-gray-500 truncate block" title="Video trovato su YouTube">▸ ${esc(track.ytTitle)}</span>`;
+                else sub = `<span class="text-xs text-gray-500">Traccia #${index + 1}</span>`;
+                const searchBtn = unresolved
+                    ? `<a href="https://www.youtube.com/results?search_query=${encodeURIComponent(track.q || track.title)}" target="_blank" rel="noopener noreferrer" class="p-1.5 text-gray-400 hover:text-brave-orange transition" title="Cerca su YouTube"><i data-lucide="search" class="w-3.5 h-3.5"></i></a>`
                     : '';
                 return `
                     <div class="flex items-center justify-between p-3 hover:bg-brave-hover transition group ${isPlaying ? 'bg-brave-orange/10 border-l-4 border-brave-orange' : ''}">
                         <div class="flex items-center gap-3 flex-1 min-w-0 cursor-pointer" onclick="playTrack(${index})">
                             <div class="relative w-12 h-9 rounded-lg overflow-hidden bg-gray-800 shrink-0">
                                 ${thumb}
-                                <div class="absolute inset-0 bg-black/40 flex items-center justify-center ${isPlaying ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} transition">
+                                ${unresolved ? '' : `<div class="absolute inset-0 bg-black/40 flex items-center justify-center ${isPlaying ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} transition">
                                     <i data-lucide="${isPlaying ? 'volume-2' : 'play'}" class="w-4 h-4 text-white fill-current"></i>
-                                </div>
+                                </div>`}
                             </div>
                             <div class="min-w-0 flex-1 pr-2">
-                                <p class="text-sm font-medium truncate ${isPlaying ? 'text-brave-orange' : (broken ? 'text-gray-500 line-through' : 'text-gray-100')}">${esc(track.title)}</p>
-                                <span class="text-xs ${broken ? 'text-red-400' : 'text-gray-500'}">${broken ? '⚠ Non riproducibile (rimosso o embed bloccato)' : 'Traccia #' + (index + 1)}</span>
+                                <p class="text-sm font-medium truncate ${isPlaying ? 'text-brave-orange' : (broken ? 'text-gray-500 line-through' : (unresolved ? 'text-gray-300' : 'text-gray-100'))}">${esc(track.title)}</p>
+                                ${sub}
                             </div>
                         </div>
 
-                        <!-- Azioni Brano: Riordina, Modifica, Rimuovi -->
+                        <!-- Azioni Brano: Cerca, Riordina, Modifica, Rimuovi -->
                         <div class="flex items-center gap-1 opacity-80 sm:opacity-40 group-hover:opacity-100 transition shrink-0">
+                            ${searchBtn}
                             <button onclick="moveTrack(${index}, -1)" ${index === 0 ? 'disabled' : ''} class="p-1.5 text-gray-400 hover:text-white disabled:opacity-20 transition" title="Sposta su">
                                 <i data-lucide="chevron-up" class="w-4 h-4"></i>
                             </button>
                             <button onclick="moveTrack(${index}, 1)" ${index === playlist.tracks.length - 1 ? 'disabled' : ''} class="p-1.5 text-gray-400 hover:text-white disabled:opacity-20 transition" title="Sposta giù">
                                 <i data-lucide="chevron-down" class="w-4 h-4"></i>
                             </button>
-                            <button onclick="openEditTrackModal(${index})" class="p-1.5 text-gray-400 hover:text-brave-orange transition" title="Modifica titolo o link">
+                            <button onclick="openEditTrackModal(${index})" class="p-1.5 text-gray-400 hover:text-brave-orange transition" title="${unresolved ? 'Incolla il link del video' : 'Modifica titolo o link'}">
                                 <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
                             </button>
                             <button onclick="removeTrack(${index})" class="p-1.5 text-gray-400 hover:text-red-400 transition" title="Rimuovi brano">
@@ -1456,12 +1796,19 @@
             lucide.createIcons();
         }
 
+        function isPlayable(t) { return !!t && isValidId(t.id) && !brokenIds.has(t.id); }
+
         function playTrack(index, playlistId = appData.activePlaylistId) {
             const playlist = appData.playlists[playlistId];
             const track = playlist && playlist.tracks[index];
             if (!track) return;
+            if (!isValidId(track.id)) {
+                showToast("Brano non ancora collegato a un video: usa 🔍 per cercarlo e ✏️ per incollare il link (oppure «Trova video»).", "error");
+                return;
+            }
 
             brokenIds.delete(track.id); // un click manuale riprova sempre
+            userPaused = false;
             playingPlaylistId = playlistId;
             currentTrackIndex = index;
 
@@ -1471,6 +1818,7 @@
             document.getElementById('current-playlist-badge').textContent = `Playlist: ${fullLabel(playlist)}`;
             document.getElementById('player-placeholder').classList.add('hidden');
             updateProgressUI(0, 0);
+            updateMediaSession(track, playlist);
 
             if (isPlayerReady && player) {
                 player.loadVideoById(track.id);
@@ -1482,9 +1830,13 @@
 
         function playAll() {
             const playlist = getActivePlaylist();
-            if (playlist && playlist.tracks.length > 0) {
-                playTrack(isShuffle ? Math.floor(Math.random() * playlist.tracks.length) : 0, playlist.id);
+            if (!playlist) return;
+            const ok = playlist.tracks.map((t, i) => i).filter(i => isPlayable(playlist.tracks[i]));
+            if (!ok.length) {
+                showToast("Nessun brano riproducibile: prima collega i video (🔍 + ✏️ oppure «Trova video»).", "error");
+                return;
             }
+            playTrack(isShuffle ? ok[Math.floor(Math.random() * ok.length)] : ok[0], playlist.id);
         }
 
         function togglePlayPause() {
@@ -1495,8 +1847,10 @@
             }
             const state = player.getPlayerState();
             if (state === YT.PlayerState.PLAYING) {
+                userPaused = true;
                 player.pauseVideo();
             } else {
+                userPaused = false;
                 player.playVideo();
             }
         }
@@ -1515,7 +1869,7 @@
             let idx = playingPlaylistId === playlist.id ? currentTrackIndex : -1;
             for (let i = 0; i < n; i++) {
                 idx = isShuffle ? randomOther(idx, n) : (idx + 1) % n;
-                if (!brokenIds.has(playlist.tracks[idx].id)) {
+                if (isPlayable(playlist.tracks[idx])) {
                     playTrack(idx, playlist.id);
                     return;
                 }
@@ -1530,12 +1884,126 @@
             let idx = playingPlaylistId === playlist.id ? currentTrackIndex : 0;
             for (let i = 0; i < n; i++) {
                 idx = (idx - 1 + n) % n;
-                if (!brokenIds.has(playlist.tracks[idx].id)) {
+                if (isPlayable(playlist.tracks[idx])) {
                     playTrack(idx, playlist.id);
                     return;
                 }
             }
         }
+
+        // ======================================================================
+        //  RICERCA AUTOMATICA DEI VIDEO (YouTube Data API, chiave dell'utente)
+        // ======================================================================
+        const API_KEY_STORAGE = 'bravetunes_yt_api_key';
+        function getApiKey() { try { return localStorage.getItem(API_KEY_STORAGE) || ''; } catch (e) { return ''; } }
+        function decodeHtml(str) { const t = document.createElement('textarea'); t.innerHTML = str; return t.value; }
+
+        function pendingQueries(allPlaylists) {
+            const pls = allPlaylists ? Object.values(appData.playlists) : [getActivePlaylist()].filter(Boolean);
+            const set = new Set();
+            pls.forEach(pl => pl.tracks.forEach(t => { if (!isValidId(t.id) && t.q) set.add(t.q); }));
+            return set.size;
+        }
+
+        function updateResolveEstimate() {
+            const all = document.getElementById('api-all').checked;
+            const n = pendingQueries(all);
+            document.getElementById('api-estimate').textContent =
+                n ? `${n} ricerche da fare · circa ${n * 100} unità di quota` : 'Nessun brano da collegare.';
+        }
+
+        function autoResolvePlaylist() {
+            if (resolving) { showToast("Ricerca già in corso…"); return; }
+            document.getElementById('api-key-input').value = getApiKey();
+            document.getElementById('api-all').checked = false;
+            updateResolveEstimate();
+            openModal('api-key-modal');
+        }
+
+        async function runAutoResolve() {
+            const key = document.getElementById('api-key-input').value.trim();
+            if (!key) { showToast("Inserisci la chiave API.", "error"); return; }
+            try { localStorage.setItem(API_KEY_STORAGE, key); } catch (e) {}
+            const all = document.getElementById('api-all').checked;
+            closeModal('api-key-modal');
+
+            const pls = all ? Object.values(appData.playlists) : [getActivePlaylist()].filter(Boolean);
+            const queries = [];
+            pls.forEach(pl => pl.tracks.forEach(t => { if (!isValidId(t.id) && t.q && !queries.includes(t.q)) queries.push(t.q); }));
+            if (!queries.length) { showToast("Nessun brano da collegare."); return; }
+
+            resolving = true;
+            showToast(`Cerco ${queries.length} video su YouTube…`);
+            let ok = 0, fail = 0, stopped = '';
+            for (let i = 0; i < queries.length; i++) {
+                const q = queries[i];
+                try {
+                    const url = 'https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&videoSyndicated=true&maxResults=1'
+                        + `&q=${encodeURIComponent(q)}&key=${encodeURIComponent(key)}`;
+                    const res = await fetch(url);
+                    const data = await res.json();
+                    if (!res.ok) {
+                        const reason = data && data.error && data.error.errors && data.error.errors[0] && data.error.errors[0].reason;
+                        if (reason === 'quotaExceeded' || reason === 'dailyLimitExceeded') { stopped = "Quota giornaliera finita: riprova domani, i brani già trovati restano."; break; }
+                        if (res.status === 400 || res.status === 403) { stopped = "Chiave API non valida, non abilitata per YouTube Data API v3 o con restrizioni sul dominio."; break; }
+                        fail++; continue;
+                    }
+                    const item = data.items && data.items[0];
+                    if (item && item.id && isValidId(item.id.videoId)) {
+                        const yt = decodeHtml(item.snippet && item.snippet.title || '');
+                        // lo stesso brano può comparire in più playlist: lo colleghiamo ovunque
+                        Object.values(appData.playlists).forEach(pl => pl.tracks.forEach(t => {
+                            if (!isValidId(t.id) && t.q === q) { t.id = item.id.videoId; if (yt) t.ytTitle = yt; }
+                        }));
+                        ok++;
+                    } else { fail++; }
+                } catch (e) { fail++; }
+                if (i % 5 === 4) { saveData(); renderTracks(); }
+            }
+            resolving = false;
+            saveData();
+            renderTracks();
+            if (stopped) showToast(stopped, "error");
+            showToast(`Collegati ${ok} brani` + (fail ? `, ${fail} non trovati` : '') + '. Controlla i titoli trovati sotto ogni brano.', fail && !ok ? "error" : "info");
+        }
+
+        // ======================================================================
+        //  RIPRODUZIONE IN BACKGROUND / SCHERMO BLOCCATO (telefono)
+        // ======================================================================
+        function updateMediaSession(track, playlist) {
+            if (!('mediaSession' in navigator)) return;
+            try {
+                navigator.mediaSession.metadata = new MediaMetadata({
+                    title: track.title,
+                    artist: 'BraveTunes',
+                    album: playlist ? fullLabel(playlist) : '',
+                    artwork: [{ src: `https://img.youtube.com/vi/${track.id}/hqdefault.jpg`, sizes: '480x360', type: 'image/jpeg' }]
+                });
+            } catch (e) {}
+        }
+        function setMediaState(state) {
+            if ('mediaSession' in navigator) { try { navigator.mediaSession.playbackState = state; } catch (e) {} }
+        }
+        function initMediaSession() {
+            if (!('mediaSession' in navigator)) return;
+            const set = (action, fn) => { try { navigator.mediaSession.setActionHandler(action, fn); } catch (e) {} };
+            set('play', () => { userPaused = false; if (player && isPlayerReady) player.playVideo(); });
+            set('pause', () => { userPaused = true; if (player && isPlayerReady) player.pauseVideo(); });
+            set('nexttrack', () => nextTrack());
+            set('previoustrack', () => prevTrack());
+            set('seekto', (d) => { if (player && isPlayerReady && d && d.seekTime != null) player.seekTo(d.seekTime, true); });
+        }
+
+        // Se il browser mette in pausa il video quando l'app va in background, riprendiamo noi
+        document.addEventListener('visibilitychange', () => {
+            if (!player || !isPlayerReady || typeof player.getPlayerState !== 'function') return;
+            if (document.hidden) {
+                wasPlayingBeforeHide = player.getPlayerState() === YT.PlayerState.PLAYING;
+            } else if (wasPlayingBeforeHide && !userPaused && currentTrackIndex !== -1
+                       && player.getPlayerState() !== YT.PlayerState.PLAYING) {
+                player.playVideo();
+            }
+        });
 
         function toggleLoop() {
             isLoopSingle = !isLoopSingle;
