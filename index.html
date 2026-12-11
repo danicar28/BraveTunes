@@ -38,6 +38,12 @@
         ::-webkit-scrollbar-thumb:hover { background: #FB542B; }
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        /* Barre playlist: due righe, scorrimento orizzontale con barra visibile */
+        .h-scroll { scrollbar-width: thin; scrollbar-color: #FB542B #1C1E24; }
+        .h-scroll::-webkit-scrollbar { height: 10px; }
+        .h-scroll::-webkit-scrollbar-track { background: #121316; border-radius: 9999px; }
+        .h-scroll::-webkit-scrollbar-thumb { background: #4b5060; border-radius: 9999px; }
+        .h-scroll::-webkit-scrollbar-thumb:hover { background: #FB542B; }
     </style>
 </head>
 <body class="bg-brave-dark text-gray-100 min-h-screen flex flex-col font-sans antialiased selection:bg-brave-orange selection:text-white">
@@ -208,8 +214,8 @@
                 </div>
 
                 <!-- Cambio Scena Rapido: categorie + sottocategorie -->
-                <div class="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar" id="category-bar"></div>
-                <div class="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar" id="sub-bar"></div>
+                <div class="h-scroll grid grid-rows-2 grid-flow-col auto-cols-max gap-2 overflow-x-auto pb-2" id="category-bar"></div>
+                <div class="h-scroll grid grid-rows-2 grid-flow-col auto-cols-max gap-2 overflow-x-auto pb-2" id="sub-bar"></div>
             </div>
 
             <!-- Lista Brani della Playlist Attiva -->
@@ -839,6 +845,18 @@
             lucide.createIcons();
             loadYouTubeAPI();
 
+            // Rotellina del mouse sulle barre delle playlist = scorrimento orizzontale
+            ['category-bar', 'sub-bar'].forEach(id => {
+                const el = document.getElementById(id);
+                el.addEventListener('wheel', (e) => {
+                    if (el.scrollWidth <= el.clientWidth) return;
+                    if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+                        e.preventDefault();
+                        el.scrollLeft += e.deltaY;
+                    }
+                }, { passive: false });
+            });
+
             // Scorciatoia da tastiera: Barra Spaziatrice per Play/Pausa rapido durante le sessioni GDR
             window.addEventListener('keydown', (e) => {
                 if (e.code === 'Space' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
@@ -1305,28 +1323,73 @@
         // ======================================================================
         //  RENDERING & CONTROLLI RIPRODUZIONE
         // ======================================================================
+        // Giochi per cui proporre ricerche YouTube mirate (q = come lo si cerca meglio)
+        const GAMES = [
+            ['The Witcher', 'The Witcher 3 OST'],
+            ['Dragon Age', 'Dragon Age OST'],
+            ['Pathfinder WotR', 'Pathfinder Wrath of the Righteous OST'],
+            ['Pathfinder Kingmaker', 'Pathfinder Kingmaker OST'],
+            ['Gothic', 'Gothic OST'],
+            ['Kingdom Come', 'Kingdom Come Deliverance OST'],
+            ['Icewind Dale', 'Icewind Dale OST'],
+            ['Dark Souls', 'Dark Souls OST'],
+            ['Neverwinter Nights', 'Neverwinter Nights OST'],
+            ['Skyrim', 'Skyrim OST'],
+            ['Oblivion', 'Oblivion OST'],
+            ['Morrowind', 'Morrowind OST'],
+            ["Dragon's Dogma", "Dragon's Dogma OST"],
+            ['Pillars of Eternity', 'Pillars of Eternity OST'],
+            ['Divinity OS2', 'Divinity Original Sin 2 OST'],
+            ["Baldur's Gate 3", "Baldur's Gate 3 OST"]
+        ];
+        const MOOD_QUERY = {
+            calma: 'calm peaceful', esplorazione: 'exploration', taverna: 'tavern inn',
+            combattimento: 'combat battle', investigazione: 'mystery suspense',
+            felice: 'happy victory', triste: 'sad emotional'
+        };
+        const MOOD_EXTRA = {
+            def_esplorazione_dark: 'dark', def_combattimento_epico: 'epic',
+            def_combattimento_negativo: 'boss', def_triste_lutto: 'requiem funeral',
+            def_felice_festa: 'festival', def_calma_riposo: 'campfire rest'
+        };
+        let suggestionsOpen = false;
+
+        function ytSearchLink(q, label, cls) {
+            return `<a href="https://www.youtube.com/results?search_query=${encodeURIComponent(q)}" target="_blank" rel="noopener noreferrer"
+                       class="${cls}">${label}</a>`;
+        }
+
         function renderSuggestions() {
             const box = document.getElementById('suggestions-box');
-            const def = DEFAULT_BY_ID[appData.activePlaylistId];
-            if (!def || !def.suggestions || !def.suggestions.length) {
+            const pl = getActivePlaylist();
+            const cat = pl ? plCategory(pl) : 'altro';
+            const mood = MOOD_QUERY[cat];
+            if (!pl || !mood) {
                 box.classList.add('hidden');
                 box.innerHTML = '';
                 return;
             }
+            const def = DEFAULT_BY_ID[pl.id];
+            const extra = MOOD_EXTRA[pl.id] || '';
+            const chip = 'px-2.5 py-1 rounded-lg bg-brave-dark border border-gray-700 text-[11px] text-gray-300 hover:border-brave-orange hover:text-white transition';
+            const specific = (def && def.suggestions) ? def.suggestions : [];
+
             box.classList.remove('hidden');
             box.innerHTML = `
-                <details>
+                <details ${suggestionsOpen ? 'open' : ''} ontoggle="suggestionsOpen = this.open">
                     <summary class="text-xs text-gray-400 cursor-pointer select-none hover:text-gray-200">
-                        Altre idee da cercare su YouTube (Skyrim, Oblivion, Divinity…)
+                        Cerca altra musica su YouTube (Witcher, Dark Souls, Dragon Age, Skyrim…)
                     </summary>
-                    <div class="flex flex-wrap gap-1.5 mt-2.5">
-                        ${def.suggestions.map(q => `
-                            <a href="https://www.youtube.com/results?search_query=${encodeURIComponent(q)}" target="_blank" rel="noopener noreferrer"
-                               class="px-2.5 py-1 rounded-lg bg-brave-dark border border-gray-700 text-[11px] text-gray-300 hover:border-brave-orange hover:text-white transition">
-                                🔎 ${esc(q)}
-                            </a>`).join('')}
+                    <p class="text-[11px] text-gray-500 mt-2.5 mb-1.5">Per questa scena, per gioco:</p>
+                    <div class="flex flex-wrap gap-1.5">
+                        ${GAMES.map(g => ytSearchLink(`${g[1]} ${extra} ${mood}`.replace(/\s+/g, ' '), '🔎 ' + esc(g[0]), chip)).join('')}
                     </div>
-                    <p class="text-[11px] text-gray-500 mt-2">Trovato il brano giusto? Incolla il link (anche più link insieme) nel riquadro "Aggiungi Musica".</p>
+                    ${specific.length ? `
+                    <p class="text-[11px] text-gray-500 mt-3 mb-1.5">Brani specifici consigliati:</p>
+                    <div class="flex flex-wrap gap-1.5">
+                        ${specific.map(q => ytSearchLink(q, '🎵 ' + esc(q), chip)).join('')}
+                    </div>` : ''}
+                    <p class="text-[11px] text-gray-500 mt-3">Trovato il brano giusto? Incolla il link (anche più link insieme) nel riquadro "Aggiungi Musica".</p>
                 </details>`;
         }
 
