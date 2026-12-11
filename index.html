@@ -242,7 +242,7 @@
                 <div class="px-5 py-3.5 border-b border-gray-800 flex flex-wrap items-center justify-between gap-2 bg-gray-900/40">
                     <span class="text-xs font-semibold uppercase tracking-wider text-gray-400" id="track-count">0 Brani</span>
                     <div class="flex flex-wrap items-center gap-2">
-                        <button onclick="toggleLoop()" id="loop-btn" class="p-1.5 rounded-lg text-brave-orange bg-brave-orange/10 transition flex items-center gap-1 text-xs font-medium px-2" title="Ripeti brano in loop (Ideale per GDR)">
+                        <button onclick="toggleLoop()" id="loop-btn" class="p-1.5 rounded-lg text-gray-400 hover:text-white transition flex items-center gap-1 text-xs font-medium px-2" title="Ripeti brano in loop (Ideale per GDR)">
                             <i data-lucide="repeat-1" class="w-4 h-4"></i>
                             <span class="hidden sm:inline">Loop Scena</span>
                         </button>
@@ -375,7 +375,7 @@
             <ol class="text-xs text-gray-400 mb-3 list-decimal pl-4 space-y-1">
                 <li>Nella Google Cloud Console abilita <b>YouTube Data API v3</b>.</li>
                 <li>Credenziali → Crea credenziali → <b>Chiave API</b> (gratuita).</li>
-                <li>Incollala qui sotto: resta solo in questo browser, non va nel cloud.</li>
+                <li>Incollala qui sotto: se hai fatto il login con Google viene salvata nel tuo account e la ritrovi sugli altri dispositivi.</li>
             </ol>
             <input type="password" id="api-key-input" placeholder="Chiave API" autocomplete="off"
                 class="w-full bg-brave-dark border border-gray-700 rounded-xl px-3.5 py-2.5 text-sm text-white mb-3 focus:outline-none focus:border-brave-orange">
@@ -397,7 +397,7 @@
         <div class="bg-brave-card border border-gray-700 rounded-2xl max-w-md w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
             <h3 class="text-lg font-bold mb-1">Brani simili da YouTube</h3>
             <p class="text-xs text-gray-400 mb-3">YouTube non offre più i "video correlati" agli sviluppatori. Alla fine della playlist l'app cerca quindi brani musicali affini al titolo di un brano scelto a caso nella playlist e ne riproduce uno a caso, escludendo quelli già nelle tue playlist.</p>
-            <p class="text-xs text-gray-400 mb-2">Serve la stessa chiave di «Trova video» (YouTube Data API v3). Resta solo in questo browser.</p>
+            <p class="text-xs text-gray-400 mb-2">Serve la stessa chiave di «Trova video» (YouTube Data API v3). Se hai fatto il login con Google viene salvata nel tuo account e la ritrovi su tutti i dispositivi; senza login resta solo in questo browser.</p>
             <input type="password" id="similar-key-input" placeholder="Chiave API" autocomplete="off"
                 class="w-full bg-brave-dark border border-gray-700 rounded-xl px-3.5 py-2.5 text-sm text-white mb-3 focus:outline-none focus:border-brave-orange">
             <p class="text-[11px] text-gray-500 mb-4">Ogni ricerca costa 100 unità su 10.000 al giorno gratuite, e ne ricava una ventina di brani: bastano per molte ore di ascolto.</p>
@@ -504,19 +504,26 @@
             });
         }
 
-        window.saveToCloud = async function() {
+        // opts.clearKey = true: cancella anche la chiave YouTube salvata nel cloud.
+        window.saveToCloud = async function(opts) {
             const user = window.cloudSync.user;
             if (!user || !window.cloudSync.db) return;
             try {
                 setSyncStatus('syncing');
                 if (!appData.updatedAt) appData.updatedAt = Date.now();
-                await setDoc(userDocRef(user), {
+                const data = {
                     activePlaylistId: appData.activePlaylistId || null,
                     playlists: JSON.parse(JSON.stringify(appData.playlists)),
                     deletedDefaults: appData.deletedDefaults || [],
                     defaultsVersion: appData.defaultsVersion || 0,
                     updatedAt: appData.updatedAt
-                });
+                };
+                // La chiave YouTube viaggia con l'account. Se qui non c'è, il campo nel cloud non viene toccato
+                // (mergeFields sovrascrive solo i campi elencati), così un dispositivo senza chiave non la cancella.
+                const ytKey = (typeof getApiKey === 'function') ? getApiKey() : '';
+                if (ytKey) data.ytApiKey = ytKey;
+                else if (opts && opts.clearKey) data.ytApiKey = '';
+                await setDoc(userDocRef(user), data, { mergeFields: Object.keys(data) });
                 setSyncStatus('synced');
             } catch (e) {
                 console.error("Errore salvataggio cloud:", e);
@@ -1025,7 +1032,7 @@ Radical Face - Welcome Home, Son - Orchestral
         let currentTrackIndex = -1;
         let playingPlaylistId = null;
         let isShuffle = false;
-        let isLoopSingle = true; // Attivo di default per le sessioni GDR!
+        let isLoopSingle = false; // Disattivato di default: si attiva col pulsante Loop Scena
         let isAudioOnly = false;
         let isSeeking = false;
         let userPaused = false;      // true se la pausa l'ha voluta l'utente (non il browser in background)
@@ -1244,9 +1251,28 @@ Radical Face - Welcome Home, Son - Orchestral
         // ---- Sync cloud: NON sovrascrive mai ciecamente -------------------------
         function beginCloudSync() { cloudFirstSync = true; }
 
+        // La chiave YouTube Data API segue l'account: se nel cloud c'è, la adotta qui; se c'è solo qui, la carica.
+        function syncApiKeyWithCloud(remote) {
+            const cloudKey = remote && typeof remote.ytApiKey === 'string' ? remote.ytApiKey.trim() : '';
+            const localKey = getApiKey();
+            if (cloudKey && cloudKey !== localKey) {
+                try { localStorage.setItem(API_KEY_STORAGE, cloudKey); } catch (e) {}
+                if (!localKey) showToast("Chiave YouTube recuperata dal tuo account.");
+            } else if (!cloudKey && localKey && window.saveToCloud) {
+                window.saveToCloud();
+            }
+        }
+
+        // Dopo aver salvato/rimosso la chiave in locale: allinea subito il cloud.
+        function pushKeyToCloud(clear) {
+            if (window.cloudSync && window.cloudSync.user && window.saveToCloud) window.saveToCloud(clear ? { clearKey: true } : undefined);
+        }
+
         function applyRemoteData(remote, meta) {
             // Eco di una nostra scrittura ancora in volo: i dati locali sono già giusti
             if (meta && meta.hasPendingWrites) return;
+
+            syncApiKeyWithCloud(remote);
 
             const incoming = normalizeData(remote);
             const remoteTs = incoming.updatedAt || 0;
@@ -2152,6 +2178,7 @@ Radical Face - Welcome Home, Son - Orchestral
             const key = document.getElementById('api-key-input').value.trim();
             if (!key) { showToast("Inserisci la chiave API.", "error"); return; }
             try { localStorage.setItem(API_KEY_STORAGE, key); } catch (e) {}
+            pushKeyToCloud();
             const all = document.getElementById('api-all').checked;
             closeModal('api-key-modal');
 
@@ -2235,6 +2262,7 @@ Radical Face - Welcome Home, Son - Orchestral
             const key = document.getElementById('similar-key-input').value.trim();
             if (!key) { showToast("Inserisci la chiave API.", "error"); return; }
             try { localStorage.setItem(API_KEY_STORAGE, key); } catch (e) {}
+            pushKeyToCloud();
             closeModal('similar-key-modal');
             setSimilar(true);
             showToast("Brani simili attivi: a fine playlist proseguo con musica simile da YouTube.");
@@ -2301,7 +2329,7 @@ Radical Face - Welcome Home, Son - Orchestral
                         empty: "Non ho trovato brani simili da proporre.",
                         error: "Non riesco a cercare brani simili (connessione?)."
                     }[status];
-                    if (status === 'badkey') { try { localStorage.removeItem(API_KEY_STORAGE); } catch (e) {} setSimilar(false); }
+                    if (status === 'badkey') { try { localStorage.removeItem(API_KEY_STORAGE); } catch (e) {} pushKeyToCloud(true); setSimilar(false); }
                     showToast(msg, "error");
                     return false;
                 }
