@@ -44,6 +44,12 @@
         .h-scroll::-webkit-scrollbar-track { background: #121316; border-radius: 9999px; }
         .h-scroll::-webkit-scrollbar-thumb { background: #4b5060; border-radius: 9999px; }
         .h-scroll::-webkit-scrollbar-thumb:hover { background: #FB542B; }
+        /* Telefono/tablet: campi a 16px (iOS non zooma più) e bersagli tattili da 44px */
+        @media (max-width: 1023px) {
+            input, select, textarea { font-size: 16px !important; }
+            #pl-tools button { min-height: 44px; min-width: 44px; justify-content: center; }
+        }
+        #pl-menu-list { -webkit-overflow-scrolling: touch; }
     </style>
 </head>
 <body class="bg-brave-dark text-gray-100 min-h-screen flex flex-col font-sans antialiased selection:bg-brave-orange selection:text-white">
@@ -189,14 +195,27 @@
             <!-- Selettore Playlist & Creazione Nuova -->
             <div class="bg-brave-card rounded-2xl p-4 border border-gray-800 flex flex-col gap-3">
                 <div class="flex flex-wrap items-center justify-between gap-3">
-                    <div class="flex items-center gap-2 flex-1 min-w-[200px]">
-                        <i data-lucide="swords" class="w-5 h-5 text-brave-orange shrink-0"></i>
-                        <select id="playlist-selector" onchange="switchPlaylist(this.value)"
-                            class="bg-brave-dark border border-gray-700 text-white text-sm rounded-xl px-3 py-2 focus:outline-none focus:border-brave-orange flex-1 font-medium cursor-pointer">
-                        </select>
+                    <div class="relative w-full md:w-auto md:flex-1 md:min-w-[220px]" id="pl-picker">
+                        <button type="button" id="pl-picker-btn" onclick="togglePlaylistMenu()" aria-haspopup="listbox" aria-expanded="false"
+                            class="w-full min-h-[48px] flex items-center gap-2.5 bg-brave-dark border border-gray-700 text-white rounded-xl px-3.5 py-2 text-base lg:text-sm font-medium text-left focus:outline-none focus:border-brave-orange active:bg-brave-hover transition">
+                            <i data-lucide="swords" class="w-5 h-5 text-brave-orange shrink-0"></i>
+                            <span id="pl-picker-label" class="flex-1 truncate">Scegli playlist</span>
+                            <i data-lucide="chevron-down" class="w-4 h-4 text-gray-400 shrink-0"></i>
+                        </button>
+                        <div id="pl-menu-backdrop" class="hidden fixed inset-0 z-[55] bg-black/60 lg:bg-transparent" onclick="closePlaylistMenu()"></div>
+                        <div id="pl-menu" role="listbox" aria-label="Playlist"
+                            class="hidden flex-col z-[60] bg-brave-card border border-gray-700 shadow-2xl overflow-hidden
+                                   fixed inset-x-0 bottom-0 max-h-[78vh] rounded-t-2xl
+                                   lg:absolute lg:inset-x-0 lg:bottom-auto lg:top-full lg:mt-2 lg:max-h-[60vh] lg:rounded-2xl">
+                            <div class="lg:hidden flex items-center justify-between px-4 pt-3 pb-2 border-b border-gray-800 shrink-0">
+                                <span class="text-sm font-semibold">Scegli la playlist</span>
+                                <button type="button" onclick="closePlaylistMenu()" class="w-10 h-10 -mr-2 flex items-center justify-center rounded-full text-gray-400 hover:text-white hover:bg-gray-800 text-lg" aria-label="Chiudi">✕</button>
+                            </div>
+                            <div id="pl-menu-list" class="relative overflow-y-auto overscroll-contain p-2" style="padding-bottom: max(0.5rem, env(safe-area-inset-bottom));"></div>
+                        </div>
                     </div>
 
-                    <div class="flex items-center gap-1.5">
+                    <div id="pl-tools" class="flex items-center justify-between md:justify-end gap-1.5 w-full md:w-auto">
                         <button onclick="openNewPlaylistModal()" class="px-3 py-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-sm font-medium text-white transition flex items-center gap-1.5" title="Crea nuova playlist">
                             <i data-lucide="folder-plus" class="w-4 h-4 text-brave-orange"></i>
                             <span class="hidden sm:inline">Nuova</span>
@@ -220,15 +239,23 @@
 
             <!-- Lista Brani della Playlist Attiva -->
             <div class="bg-brave-card rounded-2xl border border-gray-800 flex-1 flex flex-col overflow-hidden min-h-[380px]">
-                <div class="px-5 py-3.5 border-b border-gray-800 flex items-center justify-between bg-gray-900/40">
+                <div class="px-5 py-3.5 border-b border-gray-800 flex flex-wrap items-center justify-between gap-2 bg-gray-900/40">
                     <span class="text-xs font-semibold uppercase tracking-wider text-gray-400" id="track-count">0 Brani</span>
-                    <div class="flex items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
                         <button onclick="toggleLoop()" id="loop-btn" class="p-1.5 rounded-lg text-brave-orange bg-brave-orange/10 transition flex items-center gap-1 text-xs font-medium px-2" title="Ripeti brano in loop (Ideale per GDR)">
                             <i data-lucide="repeat-1" class="w-4 h-4"></i>
                             <span class="hidden sm:inline">Loop Scena</span>
                         </button>
-                        <button onclick="toggleShuffle()" id="shuffle-btn" class="p-1.5 rounded-lg text-gray-400 hover:text-white transition" title="Riproduzione Casuale">
+                        <button onclick="toggleShuffle()" id="shuffle-btn" data-toggle="shuffle" class="p-1.5 rounded-lg text-gray-400 hover:text-white transition" title="Riproduzione Casuale">
                             <i data-lucide="shuffle" class="w-4 h-4"></i>
+                        </button>
+                        <button onclick="toggleSimilar()" id="similar-btn" data-toggle="similar" class="p-1.5 rounded-lg text-gray-400 hover:text-white transition flex items-center gap-1 text-xs font-medium px-2" title="Alla fine della playlist continua con brani simili da YouTube (scelti a caso, fuori dalla playlist)">
+                            <i data-lucide="compass" class="w-4 h-4"></i>
+                            <span class="hidden sm:inline">Simili</span>
+                        </button>
+                        <button onclick="toggleFade()" data-toggle="fade" class="p-1.5 rounded-lg text-gray-400 hover:text-white transition flex items-center gap-1 text-xs font-medium px-2" title="Dissolvenza: il brano sfuma in uscita e il successivo entra in dissolvenza">
+                            <i data-lucide="audio-lines" class="w-4 h-4"></i>
+                            <span class="hidden sm:inline">Fade</span>
                         </button>
                         <button onclick="autoResolvePlaylist()" id="resolve-btn" class="hidden text-xs bg-brave-orange/15 hover:bg-brave-orange/25 text-brave-orange px-3 py-1.5 rounded-lg font-medium transition items-center gap-1.5" title="Trova automaticamente i video YouTube dei brani da collegare">
                             <i data-lucide="search" class="w-3.5 h-3.5"></i>
@@ -275,7 +302,10 @@
                     <span id="footer-title" class="text-xs text-gray-300 truncate">In attesa...</span>
                 </div>
 
-                <div class="flex items-center justify-center gap-4 flex-1 sm:w-1/3">
+                <div class="flex items-center justify-center gap-1 sm:gap-3 flex-1 sm:w-1/3">
+                    <button onclick="toggleShuffle()" data-toggle="shuffle" class="p-2 rounded-lg text-gray-400 hover:text-white transition" title="Riproduzione casuale" aria-label="Casuale">
+                        <i data-lucide="shuffle" class="w-5 h-5"></i>
+                    </button>
                     <button onclick="prevTrack()" class="p-2 text-gray-300 hover:text-white transition">
                         <i data-lucide="skip-back" class="w-5 h-5"></i>
                     </button>
@@ -284,6 +314,12 @@
                     </button>
                     <button onclick="nextTrack()" class="p-2 text-gray-300 hover:text-white transition">
                         <i data-lucide="skip-forward" class="w-5 h-5"></i>
+                    </button>
+                    <button onclick="toggleSimilar()" data-toggle="similar" class="p-2 rounded-lg text-gray-400 hover:text-white transition" title="Brani simili da YouTube a fine playlist" aria-label="Simili">
+                        <i data-lucide="compass" class="w-5 h-5"></i>
+                    </button>
+                    <button onclick="toggleFade()" data-toggle="fade" class="p-2 rounded-lg text-gray-400 hover:text-white transition" title="Dissolvenza tra un brano e l'altro" aria-label="Fade">
+                        <i data-lucide="audio-lines" class="w-5 h-5"></i>
                     </button>
                 </div>
 
@@ -352,6 +388,22 @@
             <div class="flex justify-end gap-2">
                 <button onclick="closeModal('api-key-modal')" class="px-4 py-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-sm text-gray-300 transition">Annulla</button>
                 <button onclick="runAutoResolve()" class="px-4 py-2 rounded-xl bg-brave-orange hover:bg-orange-600 text-sm font-medium text-white transition">Cerca</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modale attivazione brani simili (serve la chiave YouTube Data API) -->
+    <div id="similar-key-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-brave-card border border-gray-700 rounded-2xl max-w-md w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <h3 class="text-lg font-bold mb-1">Brani simili da YouTube</h3>
+            <p class="text-xs text-gray-400 mb-3">YouTube non offre più i "video correlati" agli sviluppatori. Alla fine della playlist l'app cerca quindi brani musicali affini al titolo di un brano scelto a caso nella playlist e ne riproduce uno a caso, escludendo quelli già nelle tue playlist.</p>
+            <p class="text-xs text-gray-400 mb-2">Serve la stessa chiave di «Trova video» (YouTube Data API v3). Resta solo in questo browser.</p>
+            <input type="password" id="similar-key-input" placeholder="Chiave API" autocomplete="off"
+                class="w-full bg-brave-dark border border-gray-700 rounded-xl px-3.5 py-2.5 text-sm text-white mb-3 focus:outline-none focus:border-brave-orange">
+            <p class="text-[11px] text-gray-500 mb-4">Ogni ricerca costa 100 unità su 10.000 al giorno gratuite, e ne ricava una ventina di brani: bastano per molte ore di ascolto.</p>
+            <div class="flex justify-end gap-2">
+                <button onclick="closeModal('similar-key-modal')" class="px-4 py-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-sm text-gray-300 transition">Annulla</button>
+                <button onclick="saveSimilarKey()" class="px-4 py-2 rounded-xl bg-brave-orange hover:bg-orange-600 text-sm font-medium text-white transition">Attiva</button>
             </div>
         </div>
     </div>
@@ -978,6 +1030,22 @@ Radical Face - Welcome Home, Son - Orchestral
         let isSeeking = false;
         let userPaused = false;      // true se la pausa l'ha voluta l'utente (non il browser in background)
         let resolving = false;       // ricerca automatica dei video in corso
+        // Brani simili: a fine playlist continua con brani affini cercati su YouTube
+        const SIMILAR_STORAGE = 'bravetunes_similar';
+        let similarEnabled = false;
+        try { similarEnabled = localStorage.getItem(SIMILAR_STORAGE) === '1'; } catch (e) {}
+        const discovery = { active: false, queue: [], played: new Set(), history: [], current: null, searching: false, fromPlaylistId: null };
+        let runPlayed = new Set();   // brani già suonati in questo giro della playlist
+        let runPlaylistId = null;
+        // Dissolvenza (fade-out a fine brano, fade-in all'inizio del successivo)
+        const FADE_SECONDS = 4;
+        const FADE_STORAGE = 'bravetunes_fade';
+        let fadeEnabled = false;
+        try { fadeEnabled = localStorage.getItem(FADE_STORAGE) === '1'; } catch (e) {}
+        let fadeFactor = 1;          // 0..1, moltiplica il volume scelto con il cursore
+        let fadeTarget = 1;
+        let fadeTimer = null;
+        let pendingFadeIn = false;
         let wasPlayingBeforeHide = false;
         let progressInterval = null;
         let consecutiveErrors = 0;
@@ -1211,6 +1279,7 @@ Radical Face - Welcome Home, Son - Orchestral
         window.addEventListener('DOMContentLoaded', () => {
             renderPlaylistsUI();
             renderTracks();
+            updateToggleButtons();
             lucide.createIcons();
             loadYouTubeAPI();
 
@@ -1293,6 +1362,7 @@ Radical Face - Welcome Home, Son - Orchestral
         function onPlayerStateChange(event) {
             if (event.data === YT.PlayerState.PLAYING) {
                 consecutiveErrors = 0;
+                if (pendingFadeIn) { pendingFadeIn = false; runFade(1, FADE_SECONDS); }
                 document.getElementById('player-placeholder').classList.add('hidden');
                 document.getElementById('external-yt-link').classList.add('hidden');
                 setPlayIcon(true);
@@ -1301,14 +1371,16 @@ Radical Face - Welcome Home, Son - Orchestral
                 setPlayIcon(false);
                 setMediaState('paused');
                 // App in background e pausa che non hai chiesto tu: il browser ha fermato il video, riproviamo
-                if (document.hidden && !userPaused && currentTrackIndex !== -1) {
+                if (document.hidden && !userPaused && (currentTrackIndex !== -1 || discovery.active)) {
                     setTimeout(() => { if (!userPaused && player && document.hidden) player.playVideo(); }, 300);
                 }
             } else if (event.data === YT.PlayerState.ENDED) {
                 if (isLoopSingle && currentTrackIndex !== -1) {
                     // Riavvia subito lo stesso brano in loop continuo
+                    if (fadeEnabled) { cancelFade(); fadeFactor = 0; fadeTarget = 1; applyVolume(); }
                     player.seekTo(0);
                     player.playVideo();
+                    if (fadeEnabled) runFade(1, FADE_SECONDS);
                 } else {
                     nextTrack();
                 }
@@ -1316,6 +1388,16 @@ Radical Face - Welcome Home, Son - Orchestral
         }
 
         function onPlayerError(event) {
+            if (discovery.active) {
+                consecutiveErrors++;
+                if (consecutiveErrors < 5) {
+                    showToast("Brano simile non riproducibile qui: ne cerco un altro.", "error");
+                    setTimeout(nextSimilar, 800);
+                } else {
+                    showToast("Troppi brani simili non riproducibili di fila: mi fermo.", "error");
+                }
+                return;
+            }
             const playlist = getPlayingPlaylist();
             const track = playlist && playlist.tracks[currentTrackIndex];
             if (track) {
@@ -1424,31 +1506,15 @@ Radical Face - Welcome Home, Son - Orchestral
         //  GESTIONE PLAYLIST
         // ======================================================================
         function renderPlaylistsUI() {
-            const select = document.getElementById('playlist-selector');
             const catBar = document.getElementById('category-bar');
             const subBar = document.getElementById('sub-bar');
-            if (!select || !catBar || !subBar) return;
+            if (!document.getElementById('pl-menu-list') || !catBar || !subBar) return;
 
             const all = Object.values(appData.playlists);
             const active = getActivePlaylist();
             const activeCat = active ? plCategory(active) : null;
 
-            // Menu a tendina raggruppato per categoria
-            select.innerHTML = '';
-            CATEGORIES.forEach(cat => {
-                const group = all.filter(p => plCategory(p) === cat.id);
-                if (!group.length) return;
-                const og = document.createElement('optgroup');
-                og.label = `${cat.emoji} ${cat.label}`;
-                group.forEach(pl => {
-                    const option = document.createElement('option');
-                    option.value = pl.id;
-                    option.textContent = `${pl.name} (${pl.tracks.length})`;
-                    og.appendChild(option);
-                });
-                select.appendChild(og);
-            });
-            if (active) select.value = active.id;
+            renderPlaylistMenu(all, active);
 
             // Barra categorie (cambio scena rapido)
             catBar.innerHTML = '';
@@ -1485,6 +1551,66 @@ Radical Face - Welcome Home, Son - Orchestral
                 subBar.appendChild(pill);
             });
         }
+
+        // ---- Menu playlist (a tendina su PC, pannello dal basso su telefono/tablet) ----
+        function renderPlaylistMenu(all, active) {
+            const list = document.getElementById('pl-menu-list');
+            const label = document.getElementById('pl-picker-label');
+            if (label) {
+                label.textContent = active
+                    ? `${getCat(plCategory(active)).emoji} ${active.name} · ${active.tracks.length}`
+                    : 'Scegli playlist';
+            }
+            list.innerHTML = '';
+            CATEGORIES.forEach(cat => {
+                const group = all.filter(p => plCategory(p) === cat.id);
+                if (!group.length) return;
+                const head = document.createElement('div');
+                head.className = 'px-3 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-gray-500';
+                head.textContent = `${cat.emoji} ${cat.label}`;
+                list.appendChild(head);
+                group.forEach(pl => {
+                    const isActive = active && pl.id === active.id;
+                    const row = document.createElement('button');
+                    row.type = 'button';
+                    row.setAttribute('role', 'option');
+                    row.setAttribute('aria-selected', isActive ? 'true' : 'false');
+                    if (isActive) row.dataset.active = '1';
+                    row.onclick = () => { closePlaylistMenu(); if (!isActive) switchPlaylist(pl.id); };
+                    row.className = `w-full min-h-[48px] flex items-center gap-2 px-3 py-2 rounded-xl text-left text-base lg:text-sm transition ${
+                        isActive ? 'bg-brave-orange/15 text-white font-semibold' : 'text-gray-200 hover:bg-brave-hover active:bg-brave-hover'}`;
+                    const name = document.createElement('span');
+                    name.className = 'flex-1 truncate';
+                    name.textContent = `${pl.id === playingPlaylistId ? '🔊 ' : ''}${pl.name}`;
+                    const count = document.createElement('span');
+                    count.className = 'text-xs text-gray-400 shrink-0';
+                    count.textContent = `${pl.tracks.length}${isActive ? ' ✓' : ''}`;
+                    row.appendChild(name);
+                    row.appendChild(count);
+                    list.appendChild(row);
+                });
+            });
+        }
+        function isMenuOpen() { return !document.getElementById('pl-menu').classList.contains('hidden'); }
+        function openPlaylistMenu() {
+            const menu = document.getElementById('pl-menu');
+            menu.classList.remove('hidden'); menu.classList.add('flex');
+            document.getElementById('pl-menu-backdrop').classList.remove('hidden');
+            document.getElementById('pl-picker-btn').setAttribute('aria-expanded', 'true');
+            if (!window.matchMedia('(min-width: 1024px)').matches) document.body.classList.add('overflow-hidden');
+            const list = document.getElementById('pl-menu-list');
+            const act = list.querySelector('[data-active="1"]');
+            if (act) list.scrollTop = Math.max(0, act.offsetTop - list.clientHeight / 2 + act.offsetHeight / 2);
+        }
+        function closePlaylistMenu() {
+            const menu = document.getElementById('pl-menu');
+            menu.classList.add('hidden'); menu.classList.remove('flex');
+            document.getElementById('pl-menu-backdrop').classList.add('hidden');
+            document.getElementById('pl-picker-btn').setAttribute('aria-expanded', 'false');
+            document.body.classList.remove('overflow-hidden');
+        }
+        function togglePlaylistMenu() { if (isMenuOpen()) closePlaylistMenu(); else openPlaylistMenu(); }
+        document.addEventListener('keydown', e => { if (e.key === 'Escape' && isMenuOpen()) closePlaylistMenu(); });
 
         // Cambiare playlist NON tocca la riproduzione: la musica in corso continua
         // (o resta in pausa). Per ascoltare un brano della nuova playlist cliccalo o premi "Avvia".
@@ -1862,6 +1988,9 @@ Radical Face - Welcome Home, Son - Orchestral
             }
 
             brokenIds.delete(track.id); // un click manuale riprova sempre
+            if (discovery.active) { discovery.active = false; discovery.current = null; discovery.history = []; runPlayed = new Set(); }
+            if (runPlaylistId !== playlistId) { runPlayed = new Set(); runPlaylistId = playlistId; }
+            runPlayed.add(index);
             userPaused = false;
             playingPlaylistId = playlistId;
             currentTrackIndex = index;
@@ -1874,6 +2003,7 @@ Radical Face - Welcome Home, Son - Orchestral
             updateProgressUI(0, 0);
             updateMediaSession(track, playlist);
 
+            prepareFadeIn();
             if (isPlayerReady && player) {
                 player.loadVideoById(track.id);
             } else {
@@ -1890,12 +2020,13 @@ Radical Face - Welcome Home, Son - Orchestral
                 showToast("Nessun brano riproducibile: prima collega i video (🔍 + ✏️ oppure «Trova video»).", "error");
                 return;
             }
+            runPlayed = new Set(); runPlaylistId = null;
             playTrack(isShuffle ? ok[Math.floor(Math.random() * ok.length)] : ok[0], playlist.id);
         }
 
         function togglePlayPause() {
             if (!isPlayerReady || !player) return;
-            if (currentTrackIndex === -1) {
+            if (currentTrackIndex === -1 && !discovery.active) {
                 playAll();
                 return;
             }
@@ -1916,10 +2047,47 @@ Radical Face - Welcome Home, Son - Orchestral
             return r;
         }
 
+        function restartPlaylist(playlist) {
+            runPlayed = new Set(); runPlaylistId = null;
+            const ok = playlist.tracks.map((t, i) => i).filter(i => isPlayable(playlist.tracks[i]));
+            if (!ok.length) { showToast("Nessun brano riproducibile in questa playlist.", "error"); return; }
+            playTrack(isShuffle ? ok[Math.floor(Math.random() * ok.length)] : ok[0], playlist.id);
+        }
+
         function nextTrack() {
+            if (discovery.active) {
+                if (similarEnabled) {
+                    // se la ricerca fallisce (quota, connessione…) non si resta in silenzio: si riparte dalla playlist
+                    nextSimilar().then(ok => {
+                        if (ok) return;
+                        const pl = appData.playlists[discovery.fromPlaylistId] || getActivePlaylist();
+                        discovery.active = false; discovery.current = null;
+                        if (pl) restartPlaylist(pl);
+                    });
+                    return;
+                }
+                discovery.active = false; discovery.current = null; // "Simili" spento: si torna alla playlist
+            }
             const playlist = getPlayingPlaylist() || getActivePlaylist();
             if (!playlist || playlist.tracks.length === 0) return;
             const n = playlist.tracks.length;
+
+            // Fine della playlist con "Simili" attivo: si prosegue con brani simili da YouTube
+            if (similarEnabled && playingPlaylistId === playlist.id && currentTrackIndex !== -1) {
+                let nextIdx = -1;
+                if (isShuffle) {
+                    const left = [];
+                    for (let i = 0; i < n; i++) if (i !== currentTrackIndex && !runPlayed.has(i) && isPlayable(playlist.tracks[i])) left.push(i);
+                    if (left.length) nextIdx = left[Math.floor(Math.random() * left.length)];
+                } else {
+                    for (let i = currentTrackIndex + 1; i < n; i++) if (isPlayable(playlist.tracks[i])) { nextIdx = i; break; }
+                }
+                if (nextIdx !== -1) { playTrack(nextIdx, playlist.id); return; }
+                discovery.fromPlaylistId = playlist.id;
+                nextSimilar().then(ok => { if (!ok) restartPlaylist(playlist); });
+                return;
+            }
+
             let idx = playingPlaylistId === playlist.id ? currentTrackIndex : -1;
             for (let i = 0; i < n; i++) {
                 idx = isShuffle ? randomOther(idx, n) : (idx + 1) % n;
@@ -1932,6 +2100,12 @@ Radical Face - Welcome Home, Son - Orchestral
         }
 
         function prevTrack() {
+            if (discovery.active) {
+                const back = discovery.history.pop();
+                if (back) playSimilar(back, true);
+                else if (player && isPlayerReady) player.seekTo(0, true);
+                return;
+            }
             const playlist = getPlayingPlaylist() || getActivePlaylist();
             if (!playlist || playlist.tracks.length === 0) return;
             const n = playlist.tracks.length;
@@ -2022,6 +2196,152 @@ Radical Face - Welcome Home, Son - Orchestral
         }
 
         // ======================================================================
+        //  BRANI SIMILI (a fine playlist, da YouTube, scelti a caso)
+        // ======================================================================
+        // Evidenzia insieme i pulsanti con lo stesso data-toggle (barra brani + player in basso)
+        function setToggleStyle(name, on) {
+            document.querySelectorAll(`[data-toggle="${name}"]`).forEach(b => {
+                b.classList.toggle('text-brave-orange', !!on);
+                b.classList.toggle('bg-brave-orange/10', !!on);
+                b.classList.toggle('text-gray-400', !on);
+            });
+        }
+        function updateSimilarBtn() { setToggleStyle('similar', similarEnabled); }
+        function updateToggleButtons() {
+            setToggleStyle('shuffle', isShuffle);
+            setToggleStyle('similar', similarEnabled);
+            setToggleStyle('fade', fadeEnabled);
+        }
+        function setSimilar(on) {
+            similarEnabled = !!on;
+            try { localStorage.setItem(SIMILAR_STORAGE, on ? '1' : '0'); } catch (e) {}
+            updateSimilarBtn();
+        }
+        function toggleSimilar() {
+            if (similarEnabled) {
+                setSimilar(false);
+                showToast("Brani simili disattivati: a fine playlist si riparte dall'inizio.");
+                return;
+            }
+            if (!getApiKey()) {
+                document.getElementById('similar-key-input').value = '';
+                openModal('similar-key-modal');
+                return;
+            }
+            setSimilar(true);
+            showToast("Brani simili attivi: a fine playlist proseguo con musica simile da YouTube.");
+        }
+        function saveSimilarKey() {
+            const key = document.getElementById('similar-key-input').value.trim();
+            if (!key) { showToast("Inserisci la chiave API.", "error"); return; }
+            try { localStorage.setItem(API_KEY_STORAGE, key); } catch (e) {}
+            closeModal('similar-key-modal');
+            setSimilar(true);
+            showToast("Brani simili attivi: a fine playlist proseguo con musica simile da YouTube.");
+        }
+
+        function shuffleArray(a) {
+            for (let i = a.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [a[i], a[j]] = [a[j], a[i]];
+            }
+            return a;
+        }
+
+        // Testo di ricerca: un brano a caso della playlist in ascolto (o attiva)
+        function similarSeedQuery() {
+            const pl = (discovery.fromPlaylistId && appData.playlists[discovery.fromPlaylistId]) || getPlayingPlaylist() || getActivePlaylist();
+            const pool = pl ? pl.tracks.filter(t => t && (t.q || t.title)) : [];
+            if (!pool.length) return '';
+            const t = pool[Math.floor(Math.random() * pool.length)];
+            return String(t.q || t.title).replace(/[·|]/g, ' ').replace(/\s+/g, ' ').trim();
+        }
+
+        // Riempie la coda di brani simili. Restituisce 'ok' | 'nokey' | 'badkey' | 'quota' | 'empty' | 'error'
+        async function refillSimilarQueue() {
+            const key = getApiKey();
+            if (!key) return 'nokey';
+            const exclude = new Set();
+            Object.values(appData.playlists).forEach(pl => pl.tracks.forEach(t => { if (t.id) exclude.add(t.id); }));
+            for (let attempt = 0; attempt < 2 && !discovery.queue.length; attempt++) {
+                const q = similarSeedQuery();
+                if (!q) return 'empty';
+                const url = 'https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoCategoryId=10&videoEmbeddable=true&videoSyndicated=true&maxResults=25'
+                    + `&q=${encodeURIComponent(q)}&key=${encodeURIComponent(key)}`;
+                const res = await fetch(url);
+                const data = await res.json();
+                if (!res.ok) {
+                    const reason = data && data.error && data.error.errors && data.error.errors[0] && data.error.errors[0].reason;
+                    if (reason === 'quotaExceeded' || reason === 'dailyLimitExceeded') return 'quota';
+                    if (res.status === 400 || res.status === 403) return 'badkey';
+                    return 'error';
+                }
+                const items = (data.items || [])
+                    .filter(it => it && it.id && isValidId(it.id.videoId) && !exclude.has(it.id.videoId) && !discovery.played.has(it.id.videoId))
+                    .map(it => ({ id: it.id.videoId, title: decodeHtml((it.snippet && it.snippet.title) || '') || 'Brano simile' }));
+                discovery.queue.push(...shuffleArray(items));
+            }
+            return discovery.queue.length ? 'ok' : 'empty';
+        }
+
+        // Passa a un brano simile casuale. Restituisce true se ne sta partendo uno.
+        async function nextSimilar() {
+            if (discovery.searching) return true;
+            if (!discovery.queue.length) {
+                discovery.searching = true;
+                showToast("Cerco brani simili su YouTube…");
+                let status = 'error';
+                try { status = await refillSimilarQueue(); } catch (e) { status = 'error'; }
+                discovery.searching = false;
+                if (status !== 'ok') {
+                    const msg = {
+                        nokey: "Brani simili: manca la chiave API.",
+                        badkey: "Brani simili: la chiave API non è valida o non è abilitata. Li ho disattivati: riattivali per inserirne un'altra.",
+                        quota: "Quota giornaliera di YouTube finita: i brani simili riprenderanno domani.",
+                        empty: "Non ho trovato brani simili da proporre.",
+                        error: "Non riesco a cercare brani simili (connessione?)."
+                    }[status];
+                    if (status === 'badkey') { try { localStorage.removeItem(API_KEY_STORAGE); } catch (e) {} setSimilar(false); }
+                    showToast(msg, "error");
+                    return false;
+                }
+            }
+            const t = discovery.queue.shift();
+            if (!t) return false;
+            playSimilar(t);
+            return true;
+        }
+
+        function playSimilar(t, fromHistory = false) {
+            if (discovery.current && !fromHistory) {
+                discovery.history.push(discovery.current);
+                if (discovery.history.length > 30) discovery.history.shift();
+            }
+            discovery.active = true;
+            discovery.current = t;
+            discovery.played.add(t.id);
+            userPaused = false;
+            playingPlaylistId = null;
+            currentTrackIndex = -1;
+
+            document.getElementById('current-track-title').textContent = t.title;
+            document.getElementById('footer-title').textContent = t.title;
+            document.getElementById('audio-overlay-title').textContent = t.title;
+            document.getElementById('current-playlist-badge').textContent = '🧭 Brani simili da YouTube';
+            document.getElementById('player-placeholder').classList.add('hidden');
+            const ext = document.getElementById('external-yt-link');
+            if (ext) ext.classList.add('hidden');
+            updateProgressUI(0, 0);
+            updateMediaSession({ id: t.id, title: t.title }, null);
+
+            prepareFadeIn();
+            if (isPlayerReady && player) player.loadVideoById(t.id);
+            else pendingTrackId = t.id;
+            renderTracks();
+            renderPlaylistsUI();
+        }
+
+        // ======================================================================
         //  RIPRODUZIONE IN BACKGROUND / SCHERMO BLOCCATO (telefono)
         // ======================================================================
         function updateMediaSession(track, playlist) {
@@ -2053,7 +2373,7 @@ Radical Face - Welcome Home, Son - Orchestral
             if (!player || !isPlayerReady || typeof player.getPlayerState !== 'function') return;
             if (document.hidden) {
                 wasPlayingBeforeHide = player.getPlayerState() === YT.PlayerState.PLAYING;
-            } else if (wasPlayingBeforeHide && !userPaused && currentTrackIndex !== -1
+            } else if (wasPlayingBeforeHide && !userPaused && (currentTrackIndex !== -1 || discovery.active)
                        && player.getPlayerState() !== YT.PlayerState.PLAYING) {
                 player.playVideo();
             }
@@ -2075,16 +2395,8 @@ Radical Face - Welcome Home, Son - Orchestral
 
         function toggleShuffle() {
             isShuffle = !isShuffle;
-            const btn = document.getElementById('shuffle-btn');
-            if (isShuffle) {
-                btn.classList.remove('text-gray-400');
-                btn.classList.add('text-brave-orange');
-                showToast("Riproduzione casuale attivata");
-            } else {
-                btn.classList.add('text-gray-400');
-                btn.classList.remove('text-brave-orange');
-                showToast("Riproduzione casuale disattivata");
-            }
+            setToggleStyle('shuffle', isShuffle);
+            showToast(isShuffle ? "Riproduzione casuale attivata" : "Riproduzione casuale disattivata");
         }
 
         function toggleVideoVisibility() {
@@ -2128,7 +2440,7 @@ Radical Face - Welcome Home, Son - Orchestral
                 if (isPlayerReady && player && typeof player.getCurrentTime === 'function') {
                     const current = player.getCurrentTime() || 0;
                     const total = player.getDuration() || 0;
-                    if (total > 0) updateProgressUI(current, total);
+                    if (total > 0) { updateProgressUI(current, total); fadeTick(current, total); }
                 }
             }, 500);
         }
@@ -2154,10 +2466,64 @@ Radical Face - Welcome Home, Son - Orchestral
             }
         }
 
-        function setVolume(val) {
-            if (isPlayerReady && player) {
-                player.setVolume(val);
+        // Il volume reale è quello del cursore moltiplicato per la dissolvenza in corso
+        function applyVolume() {
+            if (!isPlayerReady || !player || typeof player.setVolume !== 'function') return;
+            const bar = document.getElementById('volume-bar');
+            const base = bar ? Number(bar.value) : 100;
+            player.setVolume(Math.round((isNaN(base) ? 100 : base) * fadeFactor));
+        }
+
+        function setVolume() { applyVolume(); }
+
+        function cancelFade() {
+            if (fadeTimer) { clearInterval(fadeTimer); fadeTimer = null; }
+        }
+
+        function runFade(target, seconds) {
+            cancelFade();
+            fadeTarget = target;
+            const from = fadeFactor;
+            const start = performance.now();
+            const dur = Math.max(0.2, seconds) * 1000;
+            fadeTimer = setInterval(() => {
+                const k = Math.min(1, (performance.now() - start) / dur);
+                fadeFactor = from + (target - from) * k;
+                applyVolume();
+                if (k >= 1) cancelFade();
+            }, 100);
+        }
+
+        // Prima di caricare un nuovo brano: parte in silenzio, poi sale (all'evento PLAYING)
+        function prepareFadeIn() {
+            if (!fadeEnabled) return;
+            cancelFade();
+            fadeFactor = 0;
+            fadeTarget = 1;
+            pendingFadeIn = true;
+            applyVolume();
+        }
+
+        // Chiamata ogni mezzo secondo: avvia il fade-out negli ultimi secondi del brano
+        function fadeTick(current, total) {
+            if (!fadeEnabled || !isPlayerReady || !player || !(total > 0)) return;
+            if (typeof player.getPlayerState !== 'function' || player.getPlayerState() !== YT.PlayerState.PLAYING) return;
+            const remaining = total - current;
+            if (total >= FADE_SECONDS * 3 && remaining <= FADE_SECONDS) {
+                if (fadeTarget !== 0 && fadeFactor > 0) runFade(0, Math.max(0.5, remaining - 0.3));
+            } else if (remaining > FADE_SECONDS + 1 && fadeFactor < 1 && !fadeTimer && !pendingFadeIn) {
+                runFade(1, 1.5); // dopo un salto indietro o se il volume era rimasto basso
             }
+        }
+
+        function toggleFade() {
+            fadeEnabled = !fadeEnabled;
+            try { localStorage.setItem(FADE_STORAGE, fadeEnabled ? '1' : '0'); } catch (e) {}
+            if (!fadeEnabled) { cancelFade(); pendingFadeIn = false; fadeFactor = 1; fadeTarget = 1; applyVolume(); }
+            setToggleStyle('fade', fadeEnabled);
+            showToast(fadeEnabled
+                ? `Dissolvenza attiva: ${FADE_SECONDS} secondi di fade-out e fade-in tra un brano e l'altro (o a ogni giro del loop).`
+                : "Dissolvenza disattivata");
         }
 
         function formatTime(seconds) {
