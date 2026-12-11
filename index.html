@@ -234,6 +234,11 @@
                             <i data-lucide="search" class="w-3.5 h-3.5"></i>
                             <span>Trova video</span>
                         </button>
+                        <button onclick="document.getElementById('resolved-file').click()" class="text-xs bg-white/10 hover:bg-white/20 text-white px-3 py-1.5 rounded-lg font-medium transition flex items-center gap-1.5" title="Carica il file collegamenti.json creato dallo script da console di YouTube">
+                            <i data-lucide="link" class="w-3.5 h-3.5"></i>
+                            <span>Carica collegamenti</span>
+                        </button>
+                        <input type="file" id="resolved-file" accept=".json,application/json" class="hidden" onchange="importResolvedFile(this)">
                         <button onclick="playAll()" class="text-xs bg-white/10 hover:bg-white/20 text-white px-3 py-1.5 rounded-lg font-medium transition flex items-center gap-1.5">
                             <i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i>
                             Avvia
@@ -626,6 +631,12 @@
         const L = (text) => text.trim().split('\n')
             .map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean)
             .map(line => ({ id: null, title: line.replace(/,(?=\S)/g, ', '), q: line.replace(/,\s*/g, ' '), addedAt: 0 }));
+
+        // Collegamenti titolo -> video YouTube (chiave = testo di ricerca "q").
+        // Questo blocco viene riempito dallo script risolvi_brani.py: non modificarlo a mano.
+        // RESOLVED_BEGIN
+        const RESOLVED = {};
+        // RESOLVED_END
 
         const DEFAULT_PLAYLISTS = [
             {
@@ -1042,6 +1053,48 @@ Radical Face - Welcome Home, Son - Orchestral
             });
         }
 
+        // Aggancia ai brani "da collegare" (anche quelli già salvati in locale/cloud) il video trovato.
+        function applyResolved(data) {
+            let changed = false;
+            Object.keys(data.playlists).forEach(pid => {
+                data.playlists[pid].tracks.forEach(t => {
+                    const r = t.q && RESOLVED[t.q];
+                    if (!isValidId(t.id) && r && isValidId(r[0])) {
+                        t.id = r[0];
+                        if (r[1]) t.ytTitle = String(r[1]);
+                        changed = true;
+                    }
+                });
+            });
+            return changed;
+        }
+
+        // Carica un file collegamenti.json ({ "testo di ricerca": [idVideo, titoloVideo] }) e lo applica.
+        function importResolvedFile(input) {
+            const file = input.files && input.files[0];
+            input.value = '';
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                try {
+                    const obj = JSON.parse(reader.result);
+                    let n = 0;
+                    Object.keys(obj).forEach(q => {
+                        const r = obj[q];
+                        if (Array.isArray(r) && isValidId(r[0])) { RESOLVED[q] = [r[0], String(r[1] || '')]; n++; }
+                    });
+                    const changed = applyResolved(appData);
+                    if (changed) saveData();
+                    renderPlaylistsUI();
+                    renderTracks();
+                    showToast(changed ? `Collegati i brani trovati (${n} video nel file).` : `Nessun brano nuovo da collegare (${n} video nel file).`);
+                } catch (e) {
+                    showToast("File non valido: serve il collegamenti.json creato dallo script.", "error");
+                }
+            };
+            reader.readAsText(file);
+        }
+
         // Restituisce true se ha modificato i dati.
         function mergeDefaults(data) {
             let changed = false;
@@ -1087,6 +1140,7 @@ Radical Face - Welcome Home, Son - Orchestral
                 const first = Object.keys(data.playlists)[0];
                 if (first) { data.activePlaylistId = first; changed = true; }
             }
+            if (applyResolved(data)) changed = true;
             return changed;
         }
 
