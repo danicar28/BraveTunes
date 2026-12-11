@@ -76,6 +76,7 @@
             #add-form #add-btn { margin-top: 0; width: auto; height: 44px; padding: 0 16px; }
 
             #tracks-list { max-height: none !important; }
+            #pl-tools { display: none !important; }
         }
         /* Barra in basso su telefono: titolo del brano sopra, poi avanzamento e controlli */
         @media (max-width: 639px) {
@@ -255,7 +256,7 @@
             <!-- Selettore Playlist & Creazione Nuova -->
             <div id="pl-card" class="bg-brave-card rounded-2xl p-3 md:p-4 border border-gray-800 flex flex-col gap-3">
                 <div class="flex flex-wrap items-center justify-between gap-2 md:gap-3">
-                    <div class="relative w-full md:w-auto md:flex-1 md:min-w-[220px]" id="pl-picker">
+                    <div class="relative flex-1 min-w-0 md:min-w-[220px]" id="pl-picker">
                         <button type="button" id="pl-picker-btn" onclick="togglePlaylistMenu()" aria-haspopup="listbox" aria-expanded="false"
                             class="w-full min-h-[48px] flex items-center gap-2.5 bg-brave-dark border border-gray-700 text-white rounded-xl px-3.5 py-2 text-base lg:text-sm font-medium text-left focus:outline-none focus:border-brave-orange active:bg-brave-hover transition">
                             <i data-lucide="swords" class="w-5 h-5 text-brave-orange shrink-0"></i>
@@ -272,6 +273,26 @@
                                 <button type="button" onclick="closePlaylistMenu()" class="w-10 h-10 -mr-2 flex items-center justify-center rounded-full text-gray-400 hover:text-white hover:bg-gray-800 text-lg" aria-label="Chiudi">✕</button>
                             </div>
                             <div id="pl-menu-list" class="relative overflow-y-auto overscroll-contain p-2" style="padding-bottom: max(0.5rem, env(safe-area-inset-bottom));"></div>
+                        </div>
+                    </div>
+
+                    <!-- Strumenti playlist: su telefono in un menu compatto, per evitare tocchi accidentali -->
+                    <div class="relative md:hidden shrink-0" id="pl-more-wrap">
+                        <button type="button" onclick="togglePlMore(event)" aria-label="Opzioni playlist" aria-haspopup="true"
+                            class="w-12 h-12 flex items-center justify-center rounded-xl bg-brave-dark border border-gray-700 text-gray-300 active:bg-brave-hover">
+                            <svg viewBox="0 0 24 24" class="w-5 h-5" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+                        </button>
+                        <div id="pl-more-menu" class="hidden absolute right-0 top-full mt-2 w-56 bg-brave-card border border-gray-700 rounded-xl shadow-2xl p-1.5 z-50">
+                            <button type="button" onclick="closePlMore(); openNewPlaylistModal()" class="w-full text-left px-3 py-3 rounded-lg text-sm text-gray-200 active:bg-brave-hover flex items-center gap-2.5">
+                                <i data-lucide="folder-plus" class="w-4 h-4 text-brave-orange"></i> Nuova playlist
+                            </button>
+                            <button type="button" onclick="closePlMore(); openRenamePlaylistModal()" class="w-full text-left px-3 py-3 rounded-lg text-sm text-gray-200 active:bg-brave-hover flex items-center gap-2.5">
+                                <i data-lucide="edit-3" class="w-4 h-4 text-gray-400"></i> Rinomina playlist
+                            </button>
+                            <div class="my-1 border-t border-gray-800"></div>
+                            <button type="button" onclick="closePlMore(); deleteCurrentPlaylist()" class="w-full text-left px-3 py-3 rounded-lg text-sm text-red-300 active:bg-brave-hover flex items-center gap-2.5">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i> Elimina playlist
+                            </button>
                         </div>
                     </div>
 
@@ -1771,6 +1792,12 @@ Radical Face - Welcome Home, Son - Orchestral
             document.getElementById('pl-picker-btn').setAttribute('aria-expanded', 'false');
             document.body.classList.remove('overflow-hidden');
         }
+        function togglePlMore(e) { if (e) e.stopPropagation(); document.getElementById('pl-more-menu').classList.toggle('hidden'); }
+        function closePlMore() { const m = document.getElementById('pl-more-menu'); if (m) m.classList.add('hidden'); }
+        document.addEventListener('click', e => {
+            const w = document.getElementById('pl-more-wrap');
+            if (w && !w.contains(e.target)) closePlMore();
+        });
         function toggleMobileMenu(e) { if (e) e.stopPropagation(); document.getElementById('mobile-menu').classList.toggle('hidden'); }
         function closeMobileMenu() { const m = document.getElementById('mobile-menu'); if (m) m.classList.add('hidden'); }
         document.addEventListener('click', e => {
@@ -1862,6 +1889,8 @@ Radical Face - Welcome Home, Son - Orchestral
             }
             const id = appData.activePlaylistId;
             const currentName = appData.playlists[id].name;
+
+            if (!confirm(`Eliminare la playlist «${currentName}» con tutti i suoi brani?`)) return;
 
             // Ricorda le predefinite eliminate: non verranno rimesse da futuri aggiornamenti
             if (DEFAULT_BY_ID[id] && !appData.deletedDefaults.includes(id)) {
