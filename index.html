@@ -449,6 +449,22 @@
         </div>
     </div>
 
+    <!-- Modale Sposta/Copia brano in un'altra playlist -->
+    <div id="move-track-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-brave-card border border-gray-700 rounded-2xl max-w-sm w-full p-5 shadow-2xl max-h-[90vh] flex flex-col">
+            <h3 class="text-lg font-bold mb-1">Sposta in un'altra playlist</h3>
+            <p id="move-track-name" class="text-xs text-brave-orange truncate mb-3"></p>
+            <label class="flex items-center gap-2 text-sm text-gray-300 mb-3 min-h-[36px] cursor-pointer">
+                <input type="checkbox" id="move-track-copy" class="accent-brave-orange w-4 h-4">
+                <span>Copia (lascialo anche in questa playlist)</span>
+            </label>
+            <div id="move-track-list" class="overflow-y-auto overscroll-contain flex-1 min-h-0 -mx-1 px-1"></div>
+            <div class="flex justify-end mt-3">
+                <button onclick="closeModal('move-track-modal')" class="px-4 py-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-sm text-gray-300 transition">Annulla</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Script Firebase SDK (Auth + Firestore) -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
@@ -1853,6 +1869,100 @@ Radical Face - Welcome Home, Son - Orchestral
             renderTracks();
         }
 
+        // ---- Sposta / copia un brano in un'altra playlist ----
+        let moveFromId = null;
+        let moveTrackIdx = -1;
+
+        function sameTrack(a, b) {
+            if (isValidId(a.id) && isValidId(b.id)) return a.id === b.id;
+            return !isValidId(a.id) && !isValidId(b.id) && (a.q || a.title) === (b.q || b.title);
+        }
+
+        function openMoveTrackModal(index) {
+            const src = getActivePlaylist();
+            const track = src && src.tracks[index];
+            if (!track) return;
+            moveFromId = src.id;
+            moveTrackIdx = index;
+            document.getElementById('move-track-name').textContent = track.title;
+            document.getElementById('move-track-copy').checked = false;
+
+            const list = document.getElementById('move-track-list');
+            list.innerHTML = '';
+            const others = Object.values(appData.playlists).filter(pl => pl.id !== src.id);
+            if (!others.length) {
+                list.innerHTML = '<p class="text-sm text-gray-400 py-4 text-center">Non ci sono altre playlist: creane una con «Nuova».</p>';
+            }
+            CATEGORIES.forEach(cat => {
+                const group = others.filter(pl => plCategory(pl) === cat.id);
+                if (!group.length) return;
+                const head = document.createElement('div');
+                head.className = 'px-2 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-gray-500';
+                head.textContent = `${cat.emoji} ${cat.label}`;
+                list.appendChild(head);
+                group.forEach(pl => {
+                    const has = pl.tracks.some(t => sameTrack(t, track));
+                    const row = document.createElement('button');
+                    row.type = 'button';
+                    row.className = 'w-full min-h-[48px] flex items-center gap-2 px-3 py-2 rounded-xl text-left text-sm text-gray-200 hover:bg-brave-hover active:bg-brave-hover transition';
+                    const name = document.createElement('span');
+                    name.className = 'flex-1 truncate';
+                    name.textContent = pl.name;
+                    const info = document.createElement('span');
+                    info.className = 'text-xs shrink-0 ' + (has ? 'text-brave-orange' : 'text-gray-400');
+                    info.textContent = has ? 'già presente' : String(pl.tracks.length);
+                    row.appendChild(name); row.appendChild(info);
+                    row.onclick = () => doMoveTrack(pl.id);
+                    list.appendChild(row);
+                });
+            });
+            openModal('move-track-modal');
+        }
+
+        function doMoveTrack(destId) {
+            const src = appData.playlists[moveFromId];
+            const dst = appData.playlists[destId];
+            const index = moveTrackIdx;
+            const track = src && src.tracks[index];
+            if (!track || !dst) { closeModal('move-track-modal'); return; }
+            const copy = document.getElementById('move-track-copy').checked;
+
+            let dstIndex = dst.tracks.findIndex(t => sameTrack(t, track));
+            const already = dstIndex !== -1;
+            if (!already) {
+                dst.tracks.push(JSON.parse(JSON.stringify(track)));
+                dstIndex = dst.tracks.length - 1;
+            }
+
+            if (!copy) {
+                src.tracks.splice(index, 1);
+                // Allinea lo stato di riproduzione e il "giro" della playlist di partenza
+                if (runPlaylistId === src.id) {
+                    runPlayed = new Set([...runPlayed].filter(i => i !== index).map(i => (i > index ? i - 1 : i)));
+                }
+                if (playingPlaylistId === src.id) {
+                    if (index === currentTrackIndex) {
+                        // Il brano in ascolto cambia casa ma continua a suonare
+                        playingPlaylistId = dst.id;
+                        currentTrackIndex = dstIndex;
+                        runPlaylistId = dst.id;
+                        runPlayed = new Set([dstIndex]);
+                        document.getElementById('current-playlist-badge').textContent = `Playlist: ${fullLabel(dst)}`;
+                    } else if (index < currentTrackIndex) {
+                        currentTrackIndex--;
+                    }
+                }
+            }
+
+            saveData();
+            renderTracks();
+            closeModal('move-track-modal');
+            const t = track.title;
+            if (already && copy) showToast(`«${t}» è già in «${dst.name}».`);
+            else if (already) showToast(`«${t}» era già in «${dst.name}»: l'ho tolto solo da qui.`);
+            else showToast(`${copy ? 'Copiato' : 'Spostato'} in «${dst.name}»: ${t}`);
+        }
+
         function resetNowPlaying() {
             currentTrackIndex = -1;
             playingPlaylistId = null;
@@ -2018,6 +2128,9 @@ Radical Face - Welcome Home, Son - Orchestral
                             </button>
                             <button onclick="moveTrack(${index}, 1)" ${index === playlist.tracks.length - 1 ? 'disabled' : ''} class="p-1.5 text-gray-400 hover:text-white disabled:opacity-20 transition" title="Sposta giù">
                                 <i data-lucide="chevron-down" class="w-4 h-4"></i>
+                            </button>
+                            <button onclick="openMoveTrackModal(${index})" class="p-1.5 text-gray-400 hover:text-brave-orange transition" title="Sposta o copia in un'altra playlist">
+                                <i data-lucide="arrow-right-left" class="w-3.5 h-3.5"></i>
                             </button>
                             <button onclick="openEditTrackModal(${index})" class="p-1.5 text-gray-400 hover:text-brave-orange transition" title="${unresolved ? 'Incolla il link del video' : 'Modifica titolo o link'}">
                                 <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
