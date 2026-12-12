@@ -188,6 +188,24 @@
                     </button>
                 </form>
             </div>
+
+            <!-- Cerca musica con una descrizione -->
+            <div class="bg-brave-card rounded-2xl p-5 border border-gray-800 shadow-xl">
+                <h3 class="font-semibold text-sm uppercase tracking-wider text-gray-400 mb-3 flex items-center gap-2">
+                    <i data-lucide="sparkles" class="w-4 h-4 text-brave-orange"></i>
+                    Cerca musica con una descrizione
+                </h3>
+                <div class="flex gap-2">
+                    <input type="text" id="prompt-input" maxlength="160" autocomplete="off" enterkeyhint="search"
+                        placeholder="Es. musica in stile The Witcher a tema investigativo"
+                        onkeydown="if (event.key === 'Enter') { event.preventDefault(); submitMusicPrompt(); }"
+                        class="flex-1 min-w-0 bg-brave-dark border border-gray-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-brave-orange transition">
+                    <button type="button" id="prompt-btn" onclick="submitMusicPrompt()"
+                        class="shrink-0 px-4 min-h-[44px] bg-brave-orange hover:bg-orange-600 text-white text-sm font-medium rounded-xl transition shadow-lg shadow-brave-orange/20">Cerca</button>
+                </div>
+                <p id="prompt-status" class="text-[11px] text-gray-500 mt-2 min-h-[1rem]">Scrivi il genere, l'atmosfera o un gioco/film di riferimento: parte il primo risultato.</p>
+                <div id="prompt-results" class="mt-1 flex flex-col gap-1"></div>
+            </div>
         </div>
 
         <!-- Colonna Destra: Gestione Playlist & Lista Brani -->
@@ -397,8 +415,8 @@
     <!-- Modale attivazione brani simili (serve la chiave YouTube Data API) -->
     <div id="similar-key-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
         <div class="bg-brave-card border border-gray-700 rounded-2xl max-w-md w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
-            <h3 class="text-lg font-bold mb-1">Brani simili da YouTube</h3>
-            <p class="text-xs text-gray-400 mb-3">YouTube non offre più i "video correlati" agli sviluppatori. Alla fine della playlist l'app cerca quindi brani musicali affini al tema della playlist (categoria e nome, non un titolo preciso) e ne riproduce uno a caso, escludendo quelli già nelle tue playlist e le loro versioni alternative.</p>
+            <h3 id="similar-key-title" class="text-lg font-bold mb-1">Brani simili da YouTube</h3>
+            <p id="similar-key-desc" class="text-xs text-gray-400 mb-3">YouTube non offre più i "video correlati" agli sviluppatori. Alla fine della playlist l'app cerca quindi brani musicali affini al tema della playlist (categoria e nome, non un titolo preciso) e ne riproduce uno a caso, escludendo quelli già nelle tue playlist e le loro versioni alternative.</p>
             <p class="text-xs text-gray-400 mb-2">Serve la stessa chiave di «Trova video» (YouTube Data API v3). Se hai fatto il login con Google viene salvata nel tuo account e la ritrovi su tutti i dispositivi; senza login resta solo in questo browser.</p>
             <input type="password" id="similar-key-input" placeholder="Chiave API" autocomplete="off"
                 class="w-full bg-brave-dark border border-gray-700 rounded-xl px-3.5 py-2.5 text-sm text-white mb-3 focus:outline-none focus:border-brave-orange">
@@ -1043,7 +1061,9 @@ Radical Face - Welcome Home, Son - Orchestral
         const SIMILAR_STORAGE = 'bravetunes_similar';
         let similarEnabled = false;
         try { similarEnabled = localStorage.getItem(SIMILAR_STORAGE) === '1'; } catch (e) {}
-        const discovery = { active: false, queue: [], played: new Set(), history: [], current: null, searching: false, fromPlaylistId: null, added: new Set() };
+        const discovery = { active: false, queue: [], played: new Set(), history: [], current: null, searching: false, fromPlaylistId: null, added: new Set(), prompt: null };
+        let keyModalPurpose = 'similar';   // a cosa serve la chiave richiesta: 'similar' | 'prompt'
+        let promptBusy = false;
         let runPlayed = new Set();   // brani già suonati in questo giro della playlist
         let runPlaylistId = null;
         // Dissolvenza (fade-out a fine brano, fade-in all'inizio del successivo)
@@ -2016,7 +2036,7 @@ Radical Face - Welcome Home, Son - Orchestral
             }
 
             brokenIds.delete(track.id); // un click manuale riprova sempre
-            if (discovery.active) { discovery.active = false; discovery.current = null; discovery.history = []; runPlayed = new Set(); }
+            if (discovery.active) { discovery.active = false; discovery.current = null; discovery.history = []; discovery.prompt = null; discovery.queue = []; runPlayed = new Set(); }
             if (runPlaylistId !== playlistId) { runPlayed = new Set(); runPlaylistId = playlistId; }
             runPlayed.add(index);
             userPaused = false;
@@ -2085,7 +2105,7 @@ Radical Face - Welcome Home, Son - Orchestral
 
         function nextTrack() {
             if (discovery.active) {
-                if (similarEnabled) {
+                if (similarEnabled || discovery.prompt) {
                     // se la ricerca fallisce (quota, connessione…) non si resta in silenzio: si riparte dalla playlist
                     nextSimilar().then(ok => {
                         if (ok) return;
@@ -2253,13 +2273,16 @@ Radical Face - Welcome Home, Son - Orchestral
                 showToast("Brani simili disattivati: a fine playlist si riparte dall'inizio.");
                 return;
             }
-            if (!getApiKey()) {
-                document.getElementById('similar-key-input').value = '';
-                openModal('similar-key-modal');
-                return;
-            }
+            if (!getApiKey()) { openKeyModal('similar'); return; }
             setSimilar(true);
             showToast("Brani simili attivi: a fine playlist proseguo con musica simile da YouTube.");
+        }
+        function openKeyModal(purpose) {
+            keyModalPurpose = purpose;
+            document.getElementById('similar-key-input').value = '';
+            document.getElementById('similar-key-title').textContent = purpose === 'prompt' ? 'Chiave YouTube necessaria' : 'Brani simili da YouTube';
+            document.getElementById('similar-key-desc').classList.toggle('hidden', purpose === 'prompt');
+            openModal('similar-key-modal');
         }
         function saveSimilarKey() {
             const key = document.getElementById('similar-key-input').value.trim();
@@ -2267,6 +2290,7 @@ Radical Face - Welcome Home, Son - Orchestral
             try { localStorage.setItem(API_KEY_STORAGE, key); } catch (e) {}
             pushKeyToCloud();
             closeModal('similar-key-modal');
+            if (keyModalPurpose === 'prompt') { keyModalPurpose = 'similar'; submitMusicPrompt(); return; }
             setSimilar(true);
             showToast("Brani simili attivi: a fine playlist proseguo con musica simile da YouTube.");
         }
@@ -2341,7 +2365,7 @@ Radical Face - Welcome Home, Son - Orchestral
             return m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : undefined;
         }
         // Tiene solo brani veri (da 1 a 12 minuti): niente mix da un'ora, dirette o clip brevissime
-        async function filterByDuration(items, key) {
+        async function filterByDuration(items, key, maxSec = 720) {
             if (!items.length) return items;
             try {
                 const url = 'https://www.googleapis.com/youtube/v3/videos?part=contentDetails&id='
@@ -2351,7 +2375,8 @@ Radical Face - Welcome Home, Son - Orchestral
                 const data = await res.json();
                 const dur = {};
                 (data.items || []).forEach(v => { dur[v.id] = isoToSeconds(v.contentDetails && v.contentDetails.duration); });
-                return items.filter(i => dur[i.id] !== undefined && dur[i.id] >= 60 && dur[i.id] <= 720);
+                items.forEach(i => { i.dur = dur[i.id]; });
+                return items.filter(i => dur[i.id] !== undefined && dur[i.id] >= 60 && dur[i.id] <= maxSec);
             } catch (e) {
                 return items;
             }
@@ -2361,6 +2386,10 @@ Radical Face - Welcome Home, Son - Orchestral
         async function refillSimilarQueue() {
             const key = getApiKey();
             if (!key) return 'nokey';
+            if (discovery.prompt) {                      // finché c'è una descrizione attiva si resta su quella
+                const r = await refillPromptQueue(key);
+                if (r !== 'done') return r;              // 'ok' oppure un errore
+            }
             const exclude = new Set();
             Object.values(appData.playlists).forEach(pl => pl.tracks.forEach(t => { if (t.id) exclude.add(t.id); }));
             const known = knownTitleKeys();
@@ -2415,6 +2444,154 @@ Radical Face - Welcome Home, Son - Orchestral
             return true;
         }
 
+        // ======================================================================
+        //  CERCA MUSICA CON UNA DESCRIZIONE
+        //  Non è un'intelligenza artificiale: toglie le parole di contorno, traduce in inglese
+        //  le parole di atmosfera più comuni e lascia intatti nomi di giochi, film e artisti.
+        // ======================================================================
+        const PROMPT_STOPWORDS = new Set(('metti mettimi mettere metto cerca cercami cercare trova trovami fammi dammi vorrei voglio puoi mi ti ci '
+            + 'un uno una il lo la le i gli l di del dello della dei degli delle in su sul sulla sui nel nello nella nei con per tra fra a al allo alla ai agli alle da dal dalla '
+            + 'e ed o che come tipo stile tema genere sul simile simili adatta adatto adatte adatti musica musiche brano brani canzone canzoni colonna sonora pezzo pezzi '
+            + 'contro sotto sopra durante quando dopo prima dove mentre questo questa quel quella tutto anche molto poco piu '
+            + 'play put find some the of in for with and an style like theme music song songs').split(/\s+/));
+        const PROMPT_TERMS = {
+            investigativo: 'investigation detective', investigativa: 'investigation detective', investigazione: 'investigation detective', indagine: 'investigation detective', indagini: 'investigation detective', detective: 'detective',
+            misterioso: 'mysterious', misteriosa: 'mysterious', mistero: 'mystery', enigma: 'mystery puzzle',
+            tensione: 'tense suspense', teso: 'tense suspense', tesa: 'tense suspense', suspense: 'suspense', ansia: 'tense suspense',
+            battaglia: 'epic battle', combattimento: 'combat battle', scontro: 'battle', lotta: 'battle', guerra: 'war battle', boss: 'boss battle', nemico: 'boss battle', duello: 'duel',
+            epico: 'epic heroic', epica: 'epic heroic', eroico: 'epic heroic', eroica: 'epic heroic', trionfo: 'triumphant epic', trionfale: 'triumphant epic',
+            triste: 'sad emotional', tristezza: 'sad emotional', malinconico: 'melancholic', malinconica: 'melancholic', malinconia: 'melancholic', commovente: 'touching emotional', funebre: 'funeral mournful', lutto: 'mournful',
+            allegro: 'cheerful', allegra: 'cheerful', felice: 'happy cheerful', gioioso: 'joyful', gioiosa: 'joyful', festa: 'festive celebration', comico: 'comedic funny', comica: 'comedic funny', buffo: 'quirky funny', divertente: 'funny playful',
+            calmo: 'calm', calma: 'calm', rilassante: 'relaxing', tranquillo: 'peaceful', tranquilla: 'peaceful', pace: 'peaceful', riposo: 'rest peaceful', dolce: 'gentle',
+            taverna: 'tavern', locanda: 'tavern inn', osteria: 'tavern', bardo: 'bard',
+            foresta: 'forest', bosco: 'forest', villaggio: 'village', citta: 'city', paese: 'village', castello: 'castle', corte: 'royal court', mercato: 'market', dungeon: 'dungeon', caverna: 'cave', grotta: 'cave', palude: 'swamp',
+            viaggio: 'journey', esplorazione: 'exploration', avventura: 'adventure', cammino: 'journey', montagna: 'mountain', deserto: 'desert', mare: 'sea', nave: 'ship sea', pirati: 'pirate', neve: 'snow winter', inverno: 'winter', ghiaccio: 'ice winter',
+            oscuro: 'dark', oscura: 'dark', cupo: 'dark', cupa: 'dark', inquietante: 'eerie', spaventoso: 'scary horror', horror: 'horror', paura: 'scary', notte: 'night', sinistro: 'sinister', sinistra: 'sinister',
+            romantico: 'romantic', romantica: 'romantic', amore: 'romantic love',
+            magico: 'magical', magica: 'magical', magia: 'magic', mago: 'wizard magic', elfico: 'elven', elfica: 'elven', nanico: 'dwarven', furtivo: 'stealth', furtiva: 'stealth', segreto: 'secret stealth', ladro: 'thief stealth',
+            nani: 'dwarven', nano: 'dwarven', elfi: 'elven', elfo: 'elven', drago: 'dragon', draghi: 'dragon', draconico: 'dragon', draconica: 'dragon', orchi: 'orc', orco: 'orc', goblin: 'goblin', morti: 'undead', scheletri: 'undead', arpa: 'harp', flauto: 'flute', violino: 'violin', liuto: 'lute', pianoforte: 'piano', chitarra: 'guitar', tamburi: 'drums', coro: 'choir', orchestra: 'orchestral', orchestrale: 'orchestral', folk: 'folk', celtico: 'celtic', celtica: 'celtic', medievale: 'medieval'
+        };
+        function promptToQuery(text) {
+            const words = String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+                .replace(/[^a-z0-9' ]+/g, ' ').split(/\s+/).filter(Boolean);
+            const out = [];
+            words.forEach(w => {
+                if (PROMPT_STOPWORDS.has(w)) return;
+                const t = PROMPT_TERMS[w] || w;
+                if (!out.includes(t)) out.push(t);
+            });
+            if (!out.some(w => /\b(music|ost|soundtrack|theme|ambience|ambient)\b/.test(w))) out.push('music');
+            return out.join(' ').trim();
+        }
+
+        function fmtDur(sec) {
+            if (!(sec >= 0)) return '';
+            const m = Math.floor(sec / 60), r = Math.floor(sec % 60);
+            return `${m}:${String(r).padStart(2, '0')}`;
+        }
+        function promptLabel(text) {
+            const t = String(text || '').trim();
+            return '🔎 ' + (t.length > 46 ? t.slice(0, 45) + '…' : t);
+        }
+
+        // Una ricerca (con pagina opzionale). Restituisce { status, items, next }
+        async function searchYouTubeVideos(q, key, pageToken, label) {
+            const url = 'https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&videoSyndicated=true&maxResults=15'
+                + `&q=${encodeURIComponent(q)}&key=${encodeURIComponent(key)}` + (pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : '');
+            const res = await fetch(url);
+            const data = await res.json();
+            if (!res.ok) {
+                const reason = data && data.error && data.error.errors && data.error.errors[0] && data.error.errors[0].reason;
+                const status = (reason === 'quotaExceeded' || reason === 'dailyLimitExceeded') ? 'quota'
+                    : (res.status === 400 || res.status === 403) ? 'badkey' : 'error';
+                return { status, items: [], next: '' };
+            }
+            let items = (data.items || [])
+                .filter(it => it && it.id && isValidId(it.id.videoId) && !discovery.played.has(it.id.videoId))
+                .map(it => ({ id: it.id.videoId, title: decodeHtml((it.snippet && it.snippet.title) || '') || 'Brano', channel: decodeHtml((it.snippet && it.snippet.channelTitle) || ''), label }));
+            items = await filterByDuration(items, key, 900);
+            return { status: 'ok', items, next: data.nextPageToken || '' };
+        }
+
+        // Pagine successive della stessa descrizione: 'ok' | 'done' (finito, si torna al tema) | errore
+        async function refillPromptQueue(key) {
+            const pr = discovery.prompt;
+            if (!pr || !pr.next) { discovery.prompt = null; return 'done'; }
+            for (let i = 0; i < 2 && pr.next && !discovery.queue.length; i++) {
+                const r = await searchYouTubeVideos(pr.q, key, pr.next, pr.label);
+                if (r.status !== 'ok') return r.status;
+                pr.next = r.next;
+                discovery.queue.push(...r.items);
+            }
+            if (discovery.queue.length) return 'ok';
+            discovery.prompt = null;
+            return 'done';
+        }
+
+        function setPromptStatus(msg) { const el = document.getElementById('prompt-status'); if (el) el.textContent = msg; }
+
+        async function submitMusicPrompt() {
+            const input = document.getElementById('prompt-input');
+            const text = (input.value || '').trim();
+            if (!text || promptBusy) return;
+            const key = getApiKey();
+            if (!key) { openKeyModal('prompt'); return; }
+            const q = promptToQuery(text);
+            const btn = document.getElementById('prompt-btn');
+            promptBusy = true; btn.disabled = true; btn.classList.add('opacity-60');
+            setPromptStatus(`Cerco su YouTube: «${q}»…`);
+            document.getElementById('prompt-results').innerHTML = '';
+            try {
+                const label = promptLabel(text);
+                const r = await searchYouTubeVideos(q, key, '', label);
+                if (r.status === 'badkey') { try { localStorage.removeItem(API_KEY_STORAGE); } catch (e) {} pushKeyToCloud(true); setPromptStatus("La chiave API non è valida o non è abilitata: inseriscila di nuovo."); openKeyModal('prompt'); return; }
+                if (r.status === 'quota') { setPromptStatus("Quota giornaliera di YouTube finita: riprova domani."); return; }
+                if (r.status !== 'ok') { setPromptStatus("Non riesco a cercare su YouTube (connessione?)."); return; }
+                if (!r.items.length) { setPromptStatus(`Nessun risultato adatto per «${q}». Prova con altre parole o scrivi in inglese.`); return; }
+                const first = r.items[0];
+                discovery.queue = r.items.slice(1);
+                discovery.prompt = { q, next: r.next, label };
+                discovery.fromPlaylistId = appData.activePlaylistId || discovery.fromPlaylistId;
+                playSimilar(first);
+                setPromptStatus(`In riproduzione dal primo risultato di «${q}». Altri risultati:`);
+                renderPromptResults(r.items.slice(1, 9));
+            } catch (e) {
+                setPromptStatus("Non riesco a cercare su YouTube (connessione?).");
+            } finally {
+                promptBusy = false; btn.disabled = false; btn.classList.remove('opacity-60');
+            }
+        }
+
+        function renderPromptResults(items) {
+            const box = document.getElementById('prompt-results');
+            box.innerHTML = '';
+            items.forEach(it => {
+                const row = document.createElement('div');
+                row.className = 'flex items-center gap-2 bg-brave-dark/60 rounded-xl px-2.5 py-1.5';
+                const play = document.createElement('button');
+                play.type = 'button'; play.textContent = '▶';
+                play.className = 'shrink-0 w-9 h-9 rounded-lg bg-brave-orange/20 text-brave-orange hover:bg-brave-orange/30 text-sm transition';
+                play.title = 'Ascolta questo brano'; play.setAttribute('aria-label', 'Ascolta');
+                play.onclick = () => { discovery.queue = discovery.queue.filter(x => x.id !== it.id); playSimilar(it); };
+                const info = document.createElement('div');
+                info.className = 'flex-1 min-w-0';
+                const t1 = document.createElement('div'); t1.className = 'text-xs text-white truncate'; t1.textContent = it.title;
+                const t2 = document.createElement('div'); t2.className = 'text-[11px] text-gray-500 truncate'; t2.textContent = [it.channel, fmtDur(it.dur)].filter(Boolean).join(' · ');
+                info.appendChild(t1); info.appendChild(t2);
+                const add = document.createElement('button');
+                add.type = 'button'; add.textContent = '＋';
+                add.className = 'shrink-0 w-9 h-9 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-200 text-sm font-semibold transition';
+                add.title = 'Aggiungi alla playlist aperta'; add.setAttribute('aria-label', 'Aggiungi alla playlist');
+                add.onclick = () => {
+                    const pl = getActivePlaylist();
+                    if (!pl) { showToast("Apri prima una playlist.", "error"); return; }
+                    if (pushTrackToPlaylist(it, pl)) { add.textContent = '✓'; add.disabled = true; add.classList.add('opacity-60'); }
+                };
+                row.appendChild(play); row.appendChild(info); row.appendChild(add);
+                box.appendChild(row);
+            });
+        }
+
         // Mostra il tasto "aggiungi" solo mentre suona un brano simile (e non ancora aggiunto)
         function updateAddSimilarBtn() {
             const show = discovery.active && !!discovery.current;
@@ -2441,6 +2618,11 @@ Radical Face - Welcome Home, Son - Orchestral
                 showToast(`Già presente in «${pl.name}».`);
                 return;
             }
+            pushTrackToPlaylist(t, pl);
+        }
+
+        function pushTrackToPlaylist(t, pl) {
+            if (pl.tracks.some(x => x.id === t.id)) { discovery.added.add(t.id); updateAddSimilarBtn(); showToast(`Già presente in «${pl.name}».`); return false; }
             pl.tracks.push({ id: t.id, title: t.title, addedAt: Date.now() });
             discovery.added.add(t.id);
             saveData();
@@ -2448,6 +2630,7 @@ Radical Face - Welcome Home, Son - Orchestral
             renderTracks();
             updateAddSimilarBtn();
             showToast(`Aggiunto a «${pl.name}»: ${t.title}`);
+            return true;
         }
 
         function playSimilar(t, fromHistory = false) {
@@ -2465,7 +2648,7 @@ Radical Face - Welcome Home, Son - Orchestral
             document.getElementById('current-track-title').textContent = t.title;
             document.getElementById('footer-title').textContent = t.title;
             document.getElementById('audio-overlay-title').textContent = t.title;
-            document.getElementById('current-playlist-badge').textContent = '🧭 Brani simili da YouTube';
+            document.getElementById('current-playlist-badge').textContent = t.label || '🧭 Brani simili da YouTube';
             document.getElementById('player-placeholder').classList.add('hidden');
             const ext = document.getElementById('external-yt-link');
             if (ext) ext.classList.add('hidden');
