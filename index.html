@@ -4,15 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>BraveTunes - Personal Music Player</title>
-    <!-- Icona e installazione come app -->
-    <meta name="theme-color" content="#121316">
-    <link rel="manifest" href="manifest.webmanifest">
-    <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
-    <link rel="apple-touch-icon" href="apple-touch-icon.png">
-    <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-title" content="BraveTunes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black">
     <!-- Tailwind CSS per lo styling moderno e responsive -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Font Inter -->
@@ -59,63 +50,28 @@
             #pl-tools button { min-height: 44px; min-width: 44px; justify-content: center; }
         }
         #pl-menu-list { -webkit-overflow-scrolling: touch; }
-
-        /* ===== Layout telefono (< 768px): playlist -> aggiungi musica -> brani ===== */
-        @media (max-width: 767px) {
-            /* Le due colonne si "sciolgono": le schede diventano elementi della griglia e si riordinano */
-            #main-grid > .col-split { display: contents; }
-            #pl-card     { order: 1; }
-            #tracks-card { order: 2; }
-            #add-card    { order: 3; }
-            /* Il player YouTube resta attivo (serve per l'audio) ma fuori dallo schermo */
-            #player-card {
-                order: 4; position: fixed; left: -9999px; top: 0; width: 360px;
-                padding: 0 !important; margin: 0 !important; border: 0 !important;
-                pointer-events: none;
-            }
-            .m-hide { display: none !important; }
-
-            /* Aggiungi musica: due righe compatte (link / titolo + pulsante) */
-            #add-form { display: grid; grid-template-columns: 1fr auto; gap: .5rem; }
-            #add-form > div { margin: 0; }
-            #add-form label { display: none; }
-            #add-form .add-url-field { grid-column: 1 / -1; }
-            #add-form #track-url { height: 44px; min-height: 44px; resize: none; padding-top: 10px; padding-bottom: 10px; }
-            #add-form #track-title { height: 44px; }
-            #add-form #add-btn { margin-top: 0; width: auto; height: 44px; padding: 0 16px; }
-
-            #tracks-list { max-height: none !important; }
-            #pl-tools { display: none !important; }
-        }
-        /* Barra in basso su telefono: titolo del brano sopra, poi avanzamento e controlli */
-        @media (max-width: 639px) {
-            #footer-controls { display: contents; }
-            #footer-title-wrap { display: flex !important; order: -1; width: 100%; justify-content: center; }
-            #footer-title { text-align: center; font-size: 13px; }
-            #footer-buttons { flex: none; }
-        }
     </style>
 </head>
 <body class="bg-brave-dark text-gray-100 min-h-screen flex flex-col font-sans antialiased selection:bg-brave-orange selection:text-white">
 
     <!-- Header -->
     <header class="border-b border-gray-800/80 bg-brave-card/80 backdrop-blur-md sticky top-0 z-30">
-        <div class="max-w-6xl mx-auto px-3 py-2 md:px-4 md:py-3.5 flex flex-nowrap md:flex-wrap items-center justify-between gap-2 md:gap-3">
+        <div class="max-w-6xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-3">
-                <div class="w-8 h-8 md:w-10 md:h-10 rounded-lg md:rounded-xl bg-gradient-to-tr from-brave-orange to-amber-500 flex items-center justify-center shadow-lg shadow-brave-orange/20">
-                    <i data-lucide="music" class="w-4 h-4 md:w-5 md:h-5 text-white"></i>
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-brave-orange to-amber-500 flex items-center justify-center shadow-lg shadow-brave-orange/20">
+                    <i data-lucide="music" class="w-5 h-5 text-white"></i>
                 </div>
                 <div>
-                    <h1 class="font-bold text-base md:text-lg tracking-tight flex items-center gap-2">
+                    <h1 class="font-bold text-lg tracking-tight flex items-center gap-2">
                         BraveTunes
-                        <span class="hidden sm:inline-block text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-brave-orange/20 text-brave-orange font-semibold">GDR Soundboard</span>
+                        <span class="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-brave-orange/20 text-brave-orange font-semibold">GDR Soundboard</span>
                     </h1>
                     <p class="text-xs text-gray-400 hidden sm:block">Regia musicale senza pubblicità per sessioni di ruolo</p>
                 </div>
             </div>
 
             <!-- Azioni Backup / Ripristino & Cloud Sync -->
-            <div class="flex items-center gap-1.5 md:gap-2">
+            <div class="flex items-center gap-2">
                 <!-- Pulsante Login / Stato Account Google -->
                 <button id="google-auth-btn" onclick="handleAuthClick()" class="p-2.5 rounded-xl bg-white hover:bg-gray-100 text-gray-900 font-medium transition flex items-center gap-2 text-sm shadow-sm">
                     <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24">
@@ -130,63 +86,38 @@
                     <img id="user-avatar" src="" alt="Avatar" class="w-6 h-6 rounded-full object-cover">
                     <span id="user-name" class="text-xs font-medium text-gray-200 hidden md:inline max-w-[110px] truncate">Utente</span>
                     <span id="sync-indicator" class="w-2 h-2 rounded-full bg-emerald-400" title="Sincronizzato nel Cloud"></span>
-                    <button onclick="syncNow()" title="Sincronizza ora con il cloud" class="text-gray-400 hover:text-brave-orange ml-1 p-1 -m-1 transition">
-                        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
-                    </button>
-                    <button onclick="logoutGoogle()" title="Disconnetti" class="hidden md:block text-gray-400 hover:text-red-400 ml-1 transition">
+                    <button onclick="logoutGoogle()" title="Disconnetti" class="text-gray-400 hover:text-red-400 ml-1 transition">
                         <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
                     </button>
                 </div>
-                <button onclick="showToast('💡 Per zero pubblicità su GitHub: clicca sul Leone di Brave -> Controlli avanzati -> Blocca tracker e annunci: Aggressivo')" title="Info Anti-Pubblicità Brave" class="p-2.5 rounded-xl bg-brave-orange/15 hover:bg-brave-orange/25 text-brave-orange transition hidden md:flex items-center gap-1.5 text-sm">
+                <button onclick="showToast('💡 Per zero pubblicità su GitHub: clicca sul Leone di Brave -> Controlli avanzati -> Blocca tracker e annunci: Aggressivo')" title="Info Anti-Pubblicità Brave" class="p-2.5 rounded-xl bg-brave-orange/15 hover:bg-brave-orange/25 text-brave-orange transition flex items-center gap-1.5 text-sm">
                     <i data-lucide="shield-check" class="w-4 h-4"></i>
                     <span class="hidden md:inline">Scudo Brave</span>
                 </button>
-                <button onclick="exportData()" title="Esporta Playlist (JSON)" class="p-2.5 rounded-xl bg-gray-800/80 hover:bg-gray-700 text-gray-300 transition hidden md:flex items-center gap-2 text-sm">
+                <button onclick="exportData()" title="Esporta Playlist (JSON)" class="p-2.5 rounded-xl bg-gray-800/80 hover:bg-gray-700 text-gray-300 transition flex items-center gap-2 text-sm">
                     <i data-lucide="download" class="w-4 h-4"></i>
                     <span class="hidden sm:inline">Backup</span>
                 </button>
-                <label title="Importa Playlist (JSON)" class="p-2.5 rounded-xl bg-gray-800/80 hover:bg-gray-700 text-gray-300 transition hidden md:flex items-center gap-2 text-sm cursor-pointer">
+                <label title="Importa Playlist (JSON)" class="p-2.5 rounded-xl bg-gray-800/80 hover:bg-gray-700 text-gray-300 transition flex items-center gap-2 text-sm cursor-pointer">
                     <i data-lucide="upload" class="w-4 h-4"></i>
                     <span class="hidden sm:inline">Ripristina</span>
                     <input type="file" id="import-file" accept=".json" class="hidden" onchange="importData(event)">
                 </label>
-
-                <!-- Menu compatto (solo telefono) -->
-                <div class="relative md:hidden" id="mobile-menu-wrap">
-                    <button type="button" onclick="toggleMobileMenu(event)" aria-label="Menu" aria-haspopup="true"
-                        class="w-9 h-9 flex items-center justify-center rounded-xl bg-gray-800/80 active:bg-gray-700 text-gray-300">
-                        <svg viewBox="0 0 24 24" class="w-5 h-5" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
-                    </button>
-                    <div id="mobile-menu" class="hidden absolute right-0 top-full mt-2 w-56 bg-brave-card border border-gray-700 rounded-xl shadow-2xl p-1.5 z-50">
-                        <button type="button" onclick="closeMobileMenu(); exportData()" class="w-full text-left px-3 py-3 rounded-lg text-sm text-gray-200 active:bg-brave-hover flex items-center gap-2.5">
-                            <i data-lucide="download" class="w-4 h-4 text-gray-400"></i> Backup (scarica)
-                        </button>
-                        <button type="button" onclick="closeMobileMenu(); document.getElementById('import-file').click()" class="w-full text-left px-3 py-3 rounded-lg text-sm text-gray-200 active:bg-brave-hover flex items-center gap-2.5">
-                            <i data-lucide="upload" class="w-4 h-4 text-gray-400"></i> Ripristina da file
-                        </button>
-                        <button type="button" onclick="closeMobileMenu(); showToast('💡 Per zero pubblicità: clicca sul Leone di Brave -> Controlli avanzati -> Blocca tracker e annunci: Aggressivo')" class="w-full text-left px-3 py-3 rounded-lg text-sm text-gray-200 active:bg-brave-hover flex items-center gap-2.5">
-                            <i data-lucide="shield-check" class="w-4 h-4 text-brave-orange"></i> Scudo Brave
-                        </button>
-                        <button type="button" id="menu-logout" onclick="closeMobileMenu(); logoutGoogle()" class="hidden w-full text-left px-3 py-3 rounded-lg text-sm text-red-300 active:bg-brave-hover items-center gap-2.5">
-                            <i data-lucide="log-out" class="w-4 h-4"></i> Disconnetti
-                        </button>
-                    </div>
-                </div>
             </div>
         </div>
     </header>
 
     <!-- Notifica Toast personalizzata (sostituisce alert) -->
-    <div id="toast-container" class="fixed bottom-40 md:bottom-28 inset-x-3 md:inset-x-auto md:right-4 z-50 flex flex-col items-end gap-2 pointer-events-none"></div>
+    <div id="toast-container" class="fixed bottom-28 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
     <!-- Contenuto Principale -->
-    <main id="main-grid" class="flex-1 max-w-6xl w-full mx-auto px-3 py-3 md:px-4 md:py-6 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 pb-40 md:pb-32">
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6 grid grid-cols-1 md:grid-cols-12 gap-6 pb-32">
 
         <!-- Colonna Sinistra: Player Video/Audio & Aggiunta Brani -->
-        <div class="col-split md:col-span-5 flex flex-col gap-6">
+        <div class="md:col-span-5 flex flex-col gap-6">
 
-            <!-- Box Player YouTube (su telefono resta attivo ma fuori schermo) -->
-            <div id="player-card" class="bg-brave-card rounded-2xl p-4 border border-gray-800 shadow-xl">
+            <!-- Box Player YouTube -->
+            <div class="bg-brave-card rounded-2xl p-4 border border-gray-800 shadow-xl">
                 <div class="relative w-full aspect-video bg-black rounded-xl overflow-hidden shadow-inner">
                     <!-- Placeholder quando nessun video è in riproduzione -->
                     <div id="player-placeholder" class="absolute inset-0 flex flex-col items-center justify-center text-gray-500 p-4 text-center">
@@ -232,40 +163,40 @@
             </div>
 
             <!-- Form Aggiunta Brano -->
-            <div id="add-card" class="bg-brave-card rounded-2xl p-3 md:p-5 border border-gray-800 shadow-xl">
-                <h3 class="font-semibold text-sm uppercase tracking-wider text-gray-400 mb-4 hidden md:flex items-center gap-2">
+            <div class="bg-brave-card rounded-2xl p-5 border border-gray-800 shadow-xl">
+                <h3 class="font-semibold text-sm uppercase tracking-wider text-gray-400 mb-4 flex items-center gap-2">
                     <i data-lucide="plus-circle" class="w-4 h-4 text-brave-orange"></i>
                     Aggiungi Musica da YouTube
                 </h3>
 
-                <form id="add-form" onsubmit="handleAddTrack(event)" class="flex flex-col gap-3">
-                    <div class="add-url-field">
+                <form onsubmit="handleAddTrack(event)" class="flex flex-col gap-3">
+                    <div>
                         <label class="block text-xs text-gray-400 mb-1">Link YouTube (uno o più, uno per riga)</label>
-                        <textarea id="track-url" required rows="2" placeholder="Incolla uno o più link YouTube"
+                        <textarea id="track-url" required rows="2" placeholder="https://www.youtube.com/watch?v=..."
                             class="w-full bg-brave-dark border border-gray-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-brave-orange transition resize-y"></textarea>
                     </div>
 
                     <div>
                         <label class="block text-xs text-gray-400 mb-1">Titolo Personalizzato (Opzionale, solo per un singolo link)</label>
-                        <input type="text" id="track-title" placeholder="Titolo (facoltativo)"
+                        <input type="text" id="track-title" placeholder="Es. Lo-Fi Beats per studiare"
                             class="w-full bg-brave-dark border border-gray-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-brave-orange transition">
                     </div>
 
                     <button type="submit" id="add-btn" class="mt-2 w-full bg-brave-orange hover:bg-orange-600 text-white font-medium py-2.5 px-4 rounded-xl transition flex items-center justify-center gap-2 shadow-lg shadow-brave-orange/20">
                         <i data-lucide="plus" class="w-4 h-4"></i>
-                        <span>Aggiungi<span class="hidden md:inline"> alla Playlist</span></span>
+                        <span>Aggiungi alla Playlist</span>
                     </button>
                 </form>
             </div>
         </div>
 
         <!-- Colonna Destra: Gestione Playlist & Lista Brani -->
-        <div class="col-split md:col-span-7 flex flex-col gap-4">
+        <div class="md:col-span-7 flex flex-col gap-4">
 
             <!-- Selettore Playlist & Creazione Nuova -->
-            <div id="pl-card" class="bg-brave-card rounded-2xl p-3 md:p-4 border border-gray-800 flex flex-col gap-3">
-                <div class="flex flex-wrap items-center justify-between gap-2 md:gap-3">
-                    <div class="relative flex-1 min-w-0 md:min-w-[220px]" id="pl-picker">
+            <div class="bg-brave-card rounded-2xl p-4 border border-gray-800 flex flex-col gap-3">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="relative w-full md:w-auto md:flex-1 md:min-w-[220px]" id="pl-picker">
                         <button type="button" id="pl-picker-btn" onclick="togglePlaylistMenu()" aria-haspopup="listbox" aria-expanded="false"
                             class="w-full min-h-[48px] flex items-center gap-2.5 bg-brave-dark border border-gray-700 text-white rounded-xl px-3.5 py-2 text-base lg:text-sm font-medium text-left focus:outline-none focus:border-brave-orange active:bg-brave-hover transition">
                             <i data-lucide="swords" class="w-5 h-5 text-brave-orange shrink-0"></i>
@@ -282,26 +213,6 @@
                                 <button type="button" onclick="closePlaylistMenu()" class="w-10 h-10 -mr-2 flex items-center justify-center rounded-full text-gray-400 hover:text-white hover:bg-gray-800 text-lg" aria-label="Chiudi">✕</button>
                             </div>
                             <div id="pl-menu-list" class="relative overflow-y-auto overscroll-contain p-2" style="padding-bottom: max(0.5rem, env(safe-area-inset-bottom));"></div>
-                        </div>
-                    </div>
-
-                    <!-- Strumenti playlist: su telefono in un menu compatto, per evitare tocchi accidentali -->
-                    <div class="relative md:hidden shrink-0" id="pl-more-wrap">
-                        <button type="button" onclick="togglePlMore(event)" aria-label="Opzioni playlist" aria-haspopup="true"
-                            class="w-12 h-12 flex items-center justify-center rounded-xl bg-brave-dark border border-gray-700 text-gray-300 active:bg-brave-hover">
-                            <svg viewBox="0 0 24 24" class="w-5 h-5" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
-                        </button>
-                        <div id="pl-more-menu" class="hidden absolute right-0 top-full mt-2 w-56 bg-brave-card border border-gray-700 rounded-xl shadow-2xl p-1.5 z-50">
-                            <button type="button" onclick="closePlMore(); openNewPlaylistModal()" class="w-full text-left px-3 py-3 rounded-lg text-sm text-gray-200 active:bg-brave-hover flex items-center gap-2.5">
-                                <i data-lucide="folder-plus" class="w-4 h-4 text-brave-orange"></i> Nuova playlist
-                            </button>
-                            <button type="button" onclick="closePlMore(); openRenamePlaylistModal()" class="w-full text-left px-3 py-3 rounded-lg text-sm text-gray-200 active:bg-brave-hover flex items-center gap-2.5">
-                                <i data-lucide="edit-3" class="w-4 h-4 text-gray-400"></i> Rinomina playlist
-                            </button>
-                            <div class="my-1 border-t border-gray-800"></div>
-                            <button type="button" onclick="closePlMore(); deleteCurrentPlaylist()" class="w-full text-left px-3 py-3 rounded-lg text-sm text-red-300 active:bg-brave-hover flex items-center gap-2.5">
-                                <i data-lucide="trash-2" class="w-4 h-4"></i> Elimina playlist
-                            </button>
                         </div>
                     </div>
 
@@ -328,22 +239,22 @@
             </div>
 
             <!-- Lista Brani della Playlist Attiva -->
-            <div id="tracks-card" class="bg-brave-card rounded-2xl border border-gray-800 flex-1 flex flex-col overflow-hidden md:min-h-[380px]">
-                <div class="px-3 py-2.5 md:px-5 md:py-3.5 border-b border-gray-800 flex flex-wrap items-center justify-between gap-2 bg-gray-900/40">
+            <div class="bg-brave-card rounded-2xl border border-gray-800 flex-1 flex flex-col overflow-hidden min-h-[380px]">
+                <div class="px-5 py-3.5 border-b border-gray-800 flex flex-wrap items-center justify-between gap-2 bg-gray-900/40">
                     <span class="text-xs font-semibold uppercase tracking-wider text-gray-400" id="track-count">0 Brani</span>
                     <div class="flex flex-wrap items-center gap-2">
                         <button onclick="toggleLoop()" id="loop-btn" class="p-1.5 rounded-lg text-gray-400 hover:text-white transition flex items-center gap-1 text-xs font-medium px-2" title="Ripeti brano in loop (Ideale per GDR)">
                             <i data-lucide="repeat-1" class="w-4 h-4"></i>
                             <span class="hidden sm:inline">Loop Scena</span>
                         </button>
-                        <button onclick="toggleShuffle()" id="shuffle-btn" data-toggle="shuffle" class="m-hide p-1.5 rounded-lg text-gray-400 hover:text-white transition" title="Riproduzione Casuale">
+                        <button onclick="toggleShuffle()" id="shuffle-btn" data-toggle="shuffle" class="p-1.5 rounded-lg text-gray-400 hover:text-white transition" title="Riproduzione Casuale">
                             <i data-lucide="shuffle" class="w-4 h-4"></i>
                         </button>
-                        <button onclick="toggleSimilar()" id="similar-btn" data-toggle="similar" class="m-hide p-1.5 rounded-lg text-gray-400 hover:text-white transition flex items-center gap-1 text-xs font-medium px-2" title="Alla fine della playlist continua con brani simili da YouTube (scelti a caso, fuori dalla playlist)">
+                        <button onclick="toggleSimilar()" id="similar-btn" data-toggle="similar" class="p-1.5 rounded-lg text-gray-400 hover:text-white transition flex items-center gap-1 text-xs font-medium px-2" title="Alla fine della playlist continua con brani simili da YouTube (scelti a caso, fuori dalla playlist)">
                             <i data-lucide="compass" class="w-4 h-4"></i>
                             <span class="hidden sm:inline">Simili</span>
                         </button>
-                        <button onclick="toggleFade()" data-toggle="fade" class="m-hide p-1.5 rounded-lg text-gray-400 hover:text-white transition flex items-center gap-1 text-xs font-medium px-2" title="Dissolvenza: il brano sfuma in uscita e il successivo entra in dissolvenza">
+                        <button onclick="toggleFade()" data-toggle="fade" class="p-1.5 rounded-lg text-gray-400 hover:text-white transition flex items-center gap-1 text-xs font-medium px-2" title="Dissolvenza: il brano sfuma in uscita e il successivo entra in dissolvenza">
                             <i data-lucide="audio-lines" class="w-4 h-4"></i>
                             <span class="hidden sm:inline">Fade</span>
                         </button>
@@ -351,7 +262,7 @@
                             <i data-lucide="search" class="w-3.5 h-3.5"></i>
                             <span>Trova video</span>
                         </button>
-                        <button onclick="document.getElementById('resolved-file').click()" class="m-hide text-xs bg-white/10 hover:bg-white/20 text-white px-3 py-1.5 rounded-lg font-medium transition flex items-center gap-1.5" title="Carica il file collegamenti.json creato dallo script da console di YouTube">
+                        <button onclick="document.getElementById('resolved-file').click()" class="text-xs bg-white/10 hover:bg-white/20 text-white px-3 py-1.5 rounded-lg font-medium transition flex items-center gap-1.5" title="Carica il file collegamenti.json creato dallo script da console di YouTube">
                             <i data-lucide="link" class="w-3.5 h-3.5"></i>
                             <span>Carica collegamenti</span>
                         </button>
@@ -367,7 +278,7 @@
                 <div id="suggestions-box" class="hidden border-b border-gray-800 px-5 py-2.5 bg-gray-900/20"></div>
 
                 <!-- Contenitore Scrollabile dei Brani -->
-                <div id="tracks-list" class="divide-y divide-gray-800/60 overflow-y-auto md:max-h-[500px] flex-1">
+                <div id="tracks-list" class="divide-y divide-gray-800/60 overflow-y-auto max-h-[500px] flex-1">
                     <!-- I brani verranno iniettati qui via JS -->
                 </div>
             </div>
@@ -388,12 +299,12 @@
             </div>
 
             <!-- Pulsanti Controllo -->
-            <div id="footer-controls" class="flex items-center justify-between">
-                <div id="footer-title-wrap" class="w-1/3 hidden sm:flex items-center gap-2 overflow-hidden">
+            <div class="flex items-center justify-between">
+                <div class="w-1/3 hidden sm:flex items-center gap-2 overflow-hidden">
                     <span id="footer-title" class="text-xs text-gray-300 truncate">In attesa...</span>
                 </div>
 
-                <div id="footer-buttons" class="flex items-center justify-center gap-1 sm:gap-3 flex-1 sm:w-1/3">
+                <div class="flex items-center justify-center gap-1 sm:gap-3 flex-1 sm:w-1/3">
                     <button onclick="toggleShuffle()" data-toggle="shuffle" class="p-2 rounded-lg text-gray-400 hover:text-white transition" title="Riproduzione casuale" aria-label="Casuale">
                         <i data-lucide="shuffle" class="w-5 h-5"></i>
                     </button>
@@ -487,11 +398,11 @@
     <div id="similar-key-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
         <div class="bg-brave-card border border-gray-700 rounded-2xl max-w-md w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
             <h3 class="text-lg font-bold mb-1">Brani simili da YouTube</h3>
-            <p class="text-xs text-gray-400 mb-3">YouTube non offre più i "video correlati" agli sviluppatori. Alla fine della playlist l'app cerca quindi brani musicali affini al titolo di un brano scelto a caso nella playlist e ne riproduce uno a caso, escludendo quelli già nelle tue playlist.</p>
+            <p class="text-xs text-gray-400 mb-3">YouTube non offre più i "video correlati" agli sviluppatori. Alla fine della playlist l'app cerca quindi brani musicali affini al tema della playlist (categoria e nome, non un titolo preciso) e ne riproduce uno a caso, escludendo quelli già nelle tue playlist e le loro versioni alternative.</p>
             <p class="text-xs text-gray-400 mb-2">Serve la stessa chiave di «Trova video» (YouTube Data API v3). Se hai fatto il login con Google viene salvata nel tuo account e la ritrovi su tutti i dispositivi; senza login resta solo in questo browser.</p>
             <input type="password" id="similar-key-input" placeholder="Chiave API" autocomplete="off"
                 class="w-full bg-brave-dark border border-gray-700 rounded-xl px-3.5 py-2.5 text-sm text-white mb-3 focus:outline-none focus:border-brave-orange">
-            <p class="text-[11px] text-gray-500 mb-4">Ogni ricerca costa 100 unità su 10.000 al giorno gratuite, e ne ricava una ventina di brani: bastano per molte ore di ascolto.</p>
+            <p class="text-[11px] text-gray-500 mb-4">Ogni ricerca costa circa 100 unità su 10.000 al giorno gratuite, e ne ricava una decina di brani: bastano per molte ore di ascolto.</p>
             <div class="flex justify-end gap-2">
                 <button onclick="closeModal('similar-key-modal')" class="px-4 py-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-sm text-gray-300 transition">Annulla</button>
                 <button onclick="saveSimilarKey()" class="px-4 py-2 rounded-xl bg-brave-orange hover:bg-orange-600 text-sm font-medium text-white transition">Attiva</button>
@@ -521,7 +432,7 @@
     <!-- Script Firebase SDK (Auth + Firestore) -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, signInWithCustomToken, signInWithRedirect, getRedirectResult } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         // Esponiamo le utility cloud a window per integrarle con il player
@@ -598,7 +509,7 @@
         // opts.clearKey = true: cancella anche la chiave YouTube salvata nel cloud.
         window.saveToCloud = async function(opts) {
             const user = window.cloudSync.user;
-            if (!user || !window.cloudSync.db) return false;
+            if (!user || !window.cloudSync.db) return;
             try {
                 setSyncStatus('syncing');
                 if (!appData.updatedAt) appData.updatedAt = Date.now();
@@ -616,22 +527,11 @@
                 else if (opts && opts.clearKey) data.ytApiKey = '';
                 await setDoc(userDocRef(user), data, { mergeFields: Object.keys(data) });
                 setSyncStatus('synced');
-                return true;
             } catch (e) {
                 console.error("Errore salvataggio cloud:", e);
                 setSyncStatus('error');
-                showToast("Impossibile salvare nel cloud (" + (e.code || e.message) + ").", "error");
-                return false;
+                showToast("Impossibile salvare nel cloud.", "error");
             }
-        };
-
-        // Sincronizzazione manuale: riavvia l'ascolto del cloud e rifà il confronto locale <-> cloud
-        window.syncNow = function() {
-            const user = window.cloudSync.user;
-            if (!user) { showToast("Accedi con Google per sincronizzare.", "error"); return; }
-            setSyncStatus('syncing');
-            startCloudListener(user);
-            showToast("Sincronizzazione con il cloud in corso…");
         };
 
         window.loginWithGoogle = async function() {
@@ -641,25 +541,14 @@
             }
             try {
                 const provider = new GoogleAuthProvider();
-                try {
-                    await signInWithPopup(window.cloudSync.auth, provider);
-                    showToast("Accesso con Google effettuato! Playlist sincronizzate.");
-                } catch (popupErr) {
-                    // Su molti telefoni il popup viene bloccato: si ripiega sul login a pagina intera
-                    if (popupErr.code === 'auth/popup-blocked' || popupErr.code === 'auth/operation-not-supported-in-this-environment') {
-                        await signInWithRedirect(window.cloudSync.auth, provider);
-                        return;
-                    }
-                    throw popupErr;
-                }
+                await signInWithPopup(window.cloudSync.auth, provider);
+                showToast("Accesso con Google effettuato! Playlist sincronizzate.");
             } catch (error) {
                 console.error("Errore login Google:", error);
                 if (error.code === 'auth/unauthorized-domain') {
                     showToast("Aggiungi il tuo dominio GitHub tra i domini autorizzati in Firebase Auth!", "error");
-                } else if (error.code === 'auth/popup-closed-by-user' || error.code === 'auth/cancelled-popup-request') {
-                    showToast("Accesso annullato.", "error");
                 } else {
-                    showToast("Accesso non riuscito (" + (error.code || error.message) + ").", "error");
+                    showToast("Accesso annullato o bloccato dal browser.", "error");
                 }
             }
         };
@@ -691,33 +580,25 @@
             const profilePill = document.getElementById('user-profile-pill');
             if (user) {
                 loginBtn.classList.add('hidden');
-                const ml = document.getElementById('menu-logout'); if (ml) { ml.classList.remove('hidden'); ml.classList.add('flex'); }
                 profilePill.classList.remove('hidden');
                 profilePill.classList.add('flex');
                 document.getElementById('user-name').textContent = user.displayName || user.email || 'Master';
                 document.getElementById('user-avatar').src = user.photoURL || 'https://placehold.co/64x64/FB542B/ffffff?text=GM';
             } else {
                 loginBtn.classList.remove('hidden');
-                const ml = document.getElementById('menu-logout'); if (ml) { ml.classList.add('hidden'); ml.classList.remove('flex'); }
                 profilePill.classList.add('hidden');
                 profilePill.classList.remove('flex');
             }
         }
 
         // Avvio automatico se l'utente ha già inserito la configurazione (o se fornita dall'ambiente)
-        window.addEventListener('DOMContentLoaded', async () => {
+        window.addEventListener('DOMContentLoaded', () => {
             if (typeof __firebase_config !== 'undefined' && __firebase_config) {
                 try {
-                    await window.initFirebaseFromConfig(JSON.parse(__firebase_config));
+                    window.initFirebaseFromConfig(JSON.parse(__firebase_config));
                 } catch (e) {}
             } else if (window.savedFirebaseConfig) {
-                await window.initFirebaseFromConfig(window.savedFirebaseConfig);
-            }
-            if (window.cloudSync.auth) {
-                getRedirectResult(window.cloudSync.auth).catch(err => {
-                    console.error("Errore login (redirect):", err);
-                    showToast("Accesso non riuscito (" + (err.code || err.message) + ").", "error");
-                });
+                window.initFirebaseFromConfig(window.savedFirebaseConfig);
             }
         });
     </script>
@@ -1167,8 +1048,6 @@ Radical Face - Welcome Home, Son - Orchestral
         let runPlaylistId = null;
         // Dissolvenza (fade-out a fine brano, fade-in all'inizio del successivo)
         const FADE_SECONDS = 4;
-        const SWITCH_FADE_SECONDS = 2;   // durata del fade-out quando cambi brano a mano
-        let switchTimer = null;          // cambio brano in attesa che finisca il fade-out
         const FADE_STORAGE = 'bravetunes_fade';
         let fadeEnabled = false;
         try { fadeEnabled = localStorage.getItem(FADE_STORAGE) === '1'; } catch (e) {}
@@ -1273,7 +1152,7 @@ Radical Face - Welcome Home, Son - Orchestral
             input.value = '';
             if (!file) return;
             const reader = new FileReader();
-            reader.onload = async () => {
+            reader.onload = () => {
                 try {
                     const obj = JSON.parse(reader.result);
                     let n = 0;
@@ -1285,8 +1164,7 @@ Radical Face - Welcome Home, Son - Orchestral
                     if (changed) saveData();
                     renderPlaylistsUI();
                     renderTracks();
-                    const note = changed ? await cloudStatusNote() : '';
-                    showToast((changed ? `Collegati i brani trovati (${n} video nel file).` : `Nessun brano nuovo da collegare (${n} video nel file).`) + note);
+                    showToast(changed ? `Collegati i brani trovati (${n} video nel file).` : `Nessun brano nuovo da collegare (${n} video nel file).`);
                 } catch (e) {
                     showToast("File non valido: serve il collegamenti.json creato dallo script.", "error");
                 }
@@ -1392,41 +1270,6 @@ Radical Face - Welcome Home, Son - Orchestral
             if (window.cloudSync && window.cloudSync.user && window.saveToCloud) window.saveToCloud(clear ? { clearKey: true } : undefined);
         }
 
-        // Collegamenti (id YouTube) trovati da una parte e mancanti dall'altra: si copiano, non si perdono mai.
-        // Un brano si riconosce dal testo di ricerca "q". Restituisce true se ha modificato "target".
-        function adoptLinks(target, source) {
-            const known = {};
-            Object.values(source.playlists).forEach(pl => pl.tracks.forEach(t => {
-                if (t.q && isValidId(t.id) && !known[t.q]) known[t.q] = t;
-            }));
-            let changed = false;
-            Object.values(target.playlists).forEach(pl => pl.tracks.forEach(t => {
-                const k = t.q && !isValidId(t.id) && known[t.q];
-                if (k) {
-                    t.id = k.id;
-                    if (k.ytTitle) t.ytTitle = k.ytTitle;
-                    changed = true;
-                }
-            }));
-            return changed;
-        }
-
-        // Salva subito nel cloud (senza attendere il debounce). Restituisce true se è andato a buon fine.
-        async function flushCloud() {
-            clearTimeout(cloudSaveTimer);
-            if (!(window.cloudSync && window.cloudSync.user && window.saveToCloud)) return false;
-            return await window.saveToCloud();
-        }
-
-        // Messaggio da mostrare dopo aver collegato dei brani
-        async function cloudStatusNote() {
-            if (!(window.cloudSync && window.cloudSync.user)) {
-                return " ⚠️ Non sei collegato a Google: i collegamenti restano solo su questo dispositivo. Accedi per averli anche sul telefono.";
-            }
-            const ok = await flushCloud();
-            return ok ? " ☁️ Salvati nel tuo account Google." : " ⚠️ Non sono stati salvati nel cloud.";
-        }
-
         function applyRemoteData(remote, meta) {
             // Eco di una nostra scrittura ancora in volo: i dati locali sono già giusti
             if (meta && meta.hasPendingWrites) return;
@@ -1436,32 +1279,25 @@ Radical Face - Welcome Home, Son - Orchestral
             const incoming = normalizeData(remote);
             const remoteTs = incoming.updatedAt || 0;
             const localTs = appData.updatedAt || 0;
-            const first = cloudFirstSync;
-            cloudFirstSync = false;
 
-            // 1) I collegamenti non si perdono in nessuna direzione, qualunque versione "vinca"
-            const localGotLinks = adoptLinks(appData, incoming);   // il cloud aveva link che qui mancavano
-            const cloudMissesLinks = adoptLinks(incoming, appData); // qui c'erano link che il cloud non ha
-
-            // 2) Chi è più recente decide il resto (ordine, playlist create/eliminate, ecc.)
-            const localWins = first ? localTs > remoteTs : remoteTs <= localTs;
-
-            if (localWins) {
-                if (localGotLinks) { persistLocal(); renderPlaylistsUI(); renderTracks(); }
-                if (first && localTs > remoteTs) saveData();          // aggiornamenti fatti offline: li carico nel cloud
-                else if (cloudMissesLinks) window.saveToCloud();      // il cloud va completato coi link locali
-                return;
+            if (cloudFirstSync) {
+                cloudFirstSync = false;
+                // Modifiche fatte offline/da sloggato più recenti del cloud: vincono quelle locali
+                if (localTs > remoteTs) {
+                    saveData();
+                    return;
+                }
+            } else if (remoteTs <= localTs) {
+                return; // niente di più nuovo del nostro stato
             }
 
-            const keepActive = appData.activePlaylistId;               // la playlist attiva resta quella di questo dispositivo
-            const needsPush = mergeDefaults(incoming);                 // aggiunge eventuali nuove playlist predefinite
-            if (keepActive && incoming.playlists[keepActive]) incoming.activePlaylistId = keepActive;
+            const needsPush = mergeDefaults(incoming); // aggiunge eventuali nuove playlist predefinite
             appData = incoming;
             persistLocal();
             renderPlaylistsUI();
             renderTracks();
-            if ((needsPush || cloudMissesLinks) && window.saveToCloud) {
-                window.saveToCloud(); // riallinea il cloud (updatedAt invariato)
+            if (needsPush && window.saveToCloud) {
+                window.saveToCloud(); // riallinea il cloud con i default appena uniti (updatedAt invariato)
             }
         }
 
@@ -1684,7 +1520,7 @@ Radical Face - Welcome Home, Son - Orchestral
             urlInput.value = '';
             titleInput.value = '';
             btn.disabled = false;
-            btn.innerHTML = `<i data-lucide="plus" class="w-4 h-4"></i><span>Aggiungi<span class="hidden md:inline"> alla Playlist</span></span>`;
+            btn.innerHTML = `<i data-lucide="plus" class="w-4 h-4"></i><span>Aggiungi alla Playlist</span>`;
             lucide.createIcons();
 
             let msg = toAdd.length === 1 ? "Brano aggiunto con successo!" : `${toAdd.length} brani aggiunti!`;
@@ -1801,18 +1637,6 @@ Radical Face - Welcome Home, Son - Orchestral
             document.getElementById('pl-picker-btn').setAttribute('aria-expanded', 'false');
             document.body.classList.remove('overflow-hidden');
         }
-        function togglePlMore(e) { if (e) e.stopPropagation(); document.getElementById('pl-more-menu').classList.toggle('hidden'); }
-        function closePlMore() { const m = document.getElementById('pl-more-menu'); if (m) m.classList.add('hidden'); }
-        document.addEventListener('click', e => {
-            const w = document.getElementById('pl-more-wrap');
-            if (w && !w.contains(e.target)) closePlMore();
-        });
-        function toggleMobileMenu(e) { if (e) e.stopPropagation(); document.getElementById('mobile-menu').classList.toggle('hidden'); }
-        function closeMobileMenu() { const m = document.getElementById('mobile-menu'); if (m) m.classList.add('hidden'); }
-        document.addEventListener('click', e => {
-            const w = document.getElementById('mobile-menu-wrap');
-            if (w && !w.contains(e.target)) closeMobileMenu();
-        });
         function togglePlaylistMenu() { if (isMenuOpen()) closePlaylistMenu(); else openPlaylistMenu(); }
         document.addEventListener('keydown', e => { if (e.key === 'Escape' && isMenuOpen()) closePlaylistMenu(); });
 
@@ -1821,7 +1645,7 @@ Radical Face - Welcome Home, Son - Orchestral
         function switchPlaylist(playlistId) {
             if (!appData.playlists[playlistId]) return;
             appData.activePlaylistId = playlistId;
-            persistLocal();   // preferenza di questo dispositivo: non aggiorna updatedAt e non tocca il cloud
+            saveData();
             renderPlaylistsUI();
             renderTracks();
         }
@@ -1898,8 +1722,6 @@ Radical Face - Welcome Home, Son - Orchestral
             }
             const id = appData.activePlaylistId;
             const currentName = appData.playlists[id].name;
-
-            if (!confirm(`Eliminare la playlist «${currentName}» con tutti i suoi brani?`)) return;
 
             // Ricorda le predefinite eliminate: non verranno rimesse da futuri aggiornamenti
             if (DEFAULT_BY_ID[id] && !appData.deletedDefaults.includes(id)) {
@@ -2122,7 +1944,7 @@ Radical Face - Welcome Home, Son - Orchestral
                     <div class="flex flex-col items-center justify-center py-16 text-gray-500 px-4 text-center">
                         <i data-lucide="music-2" class="w-10 h-10 mb-2 opacity-40"></i>
                         <p class="text-sm">Nessun brano in questa scena.</p>
-                        <p class="text-xs mt-1">Incolla un link YouTube nel riquadro «Aggiungi» per inserire musica o effetti sonori.</p>
+                        <p class="text-xs mt-1">Incolla un link YouTube a sinistra per aggiungere musica o effetti sonori.</p>
                     </div>
                 `;
                 lucide.createIcons();
@@ -2184,18 +2006,12 @@ Radical Face - Welcome Home, Son - Orchestral
 
         function isPlayable(t) { return !!t && isValidId(t.id) && !brokenIds.has(t.id); }
 
-        function playTrack(index, playlistId = appData.activePlaylistId, skipFade = false) {
+        function playTrack(index, playlistId = appData.activePlaylistId) {
             const playlist = appData.playlists[playlistId];
             const track = playlist && playlist.tracks[index];
             if (!track) return;
             if (!isValidId(track.id)) {
                 showToast("Brano non ancora collegato a un video: usa 🔍 per cercarlo e ✏️ per incollare il link (oppure «Trova video»).", "error");
-                return;
-            }
-
-            // Dissolvenza attiva e musica in corso: prima sfuma il brano attuale, poi parte quello nuovo
-            if (!skipFade && fadeOutNeeded()) {
-                fadeOutThen(() => playTrack(index, playlistId, true));
                 return;
             }
 
@@ -2406,8 +2222,7 @@ Radical Face - Welcome Home, Son - Orchestral
             saveData();
             renderTracks();
             if (stopped) showToast(stopped, "error");
-            const note = ok ? await cloudStatusNote() : '';
-            showToast(`Collegati ${ok} brani` + (fail ? `, ${fail} non trovati` : '') + '. Controlla i titoli trovati sotto ogni brano.' + note, fail && !ok ? "error" : "info");
+            showToast(`Collegati ${ok} brani` + (fail ? `, ${fail} non trovati` : '') + '. Controlla i titoli trovati sotto ogni brano.', fail && !ok ? "error" : "info");
         }
 
         // ======================================================================
@@ -2464,13 +2279,82 @@ Radical Face - Welcome Home, Son - Orchestral
             return a;
         }
 
-        // Testo di ricerca: un brano a caso della playlist in ascolto (o attiva)
-        function similarSeedQuery() {
+        // Parole chiave per tema. La ricerca parte dal TEMA della playlist (categoria + nome), mai dal titolo di un brano:
+        // così arrivano brani nuovi con la stessa atmosfera, non versioni alternative dell'ultimo ascoltato.
+        const SIMILAR_CATEGORY_TERMS = {
+            calma:          ['calm peaceful fantasy', 'relaxing medieval', 'serene fantasy village', 'gentle fantasy'],
+            esplorazione:   ['adventure exploration fantasy', 'wandering journey fantasy', 'open world exploration', 'traveling fantasy'],
+            taverna:        ['medieval tavern', 'fantasy inn bard', 'tavern folk', 'lively medieval tavern'],
+            combattimento:  ['epic battle', 'intense combat fantasy', 'boss battle fantasy', 'fight orchestral'],
+            epica:          ['epic heroic orchestral', 'heroic fantasy epic', 'triumphant epic fantasy', 'epic adventure'],
+            investigazione: ['mystery investigation suspense', 'detective noir tension', 'eerie mystery', 'investigation dark ambient'],
+            felice:         ['cheerful lighthearted fantasy', 'happy folk fantasy', 'joyful medieval', 'playful fantasy'],
+            triste:         ['sad melancholic emotional', 'sorrowful fantasy', 'tragic emotional orchestral', 'mournful fantasy'],
+            altro:          ['fantasy ambient', 'fantasy atmospheric', 'medieval fantasy']
+        };
+        // Se il nome della playlist contiene una di queste radici, aggiunge il tema corrispondente
+        const SIMILAR_NAME_TERMS = [
+            ['dark', 'dark ominous'], ['oscur', 'dark ominous'], ['negativ', 'dark sinister'], ['positiv', 'uplifting hopeful'],
+            ['neutr', 'neutral background'], ['semplice', 'simple gentle'], ['epic', 'epic heroic'],
+            ['locanda', 'tavern inn'], ['taverna', 'tavern inn'], ['riposo', 'campfire rest peaceful'], ['campo', 'camp'],
+            ['indagin', 'investigation detective'], ['mister', 'mysterious'], ['tension', 'tense suspense'],
+            ['allegr', 'cheerful'], ['comic', 'comedic quirky funny'], ['malinconi', 'melancholic'], ['commov', 'touching emotional'],
+            ['batt', 'battle'], ['combatt', 'combat'], ['foresta', 'forest'], ['citt', 'city'], ['viaggio', 'journey']
+        ];
+        function similarThemeQuery() {
             const pl = (discovery.fromPlaylistId && appData.playlists[discovery.fromPlaylistId]) || getPlayingPlaylist() || getActivePlaylist();
-            const pool = pl ? pl.tracks.filter(t => t && (t.q || t.title)) : [];
-            if (!pool.length) return '';
-            const t = pool[Math.floor(Math.random() * pool.length)];
-            return String(t.q || t.title).replace(/[·|]/g, ' ').replace(/\s+/g, ' ').trim();
+            if (!pl) return '';
+            const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+            const cat = plCategory(pl);
+            const name = String(pl.name || '').toLowerCase();
+            const hit = SIMILAR_NAME_TERMS.find(([root]) => name.includes(root));
+            const parts = [];
+            if (hit) parts.push(hit[1]);
+            parts.push(pick(SIMILAR_CATEGORY_TERMS[cat] || SIMILAR_CATEGORY_TERMS.altro));
+            // nome non riconosciuto (playlist tua): lo aggiungo come indizio di tema
+            if (!hit && cat !== 'altro' && name && name.length >= 3) parts.push(name);
+            if (!hit && cat === 'altro' && name) parts.push(name);
+            parts.push(pick(['music', 'soundtrack', 'OST', 'RPG music', 'background music']));
+            return parts.join(' ');
+        }
+
+        // Titoli già presenti nelle tue playlist, normalizzati: servono a scartare cover, remix e versioni alternative
+        function normTitle(t) {
+            return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+                .replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
+        }
+        function knownTitleKeys() {
+            const keys = new Set();
+            Object.values(appData.playlists).forEach(pl => pl.tracks.forEach(t => {
+                [t.title, t.ytTitle].forEach(raw => {
+                    if (!raw) return;
+                    const base = String(raw).split(/\s[-–—]\s/).pop().replace(/\(.*?\)|\[.*?\]/g, ' ');
+                    const k = normTitle(base);
+                    if (k.length >= 8) keys.add(k);
+                });
+            }));
+            return [...keys];
+        }
+
+        function isoToSeconds(iso) {
+            const m = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(iso || '');
+            return m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : undefined;
+        }
+        // Tiene solo brani veri (da 1 a 12 minuti): niente mix da un'ora, dirette o clip brevissime
+        async function filterByDuration(items, key) {
+            if (!items.length) return items;
+            try {
+                const url = 'https://www.googleapis.com/youtube/v3/videos?part=contentDetails&id='
+                    + items.map(i => i.id).join(',') + `&key=${encodeURIComponent(key)}`;
+                const res = await fetch(url);
+                if (!res.ok) return items;
+                const data = await res.json();
+                const dur = {};
+                (data.items || []).forEach(v => { dur[v.id] = isoToSeconds(v.contentDetails && v.contentDetails.duration); });
+                return items.filter(i => dur[i.id] !== undefined && dur[i.id] >= 60 && dur[i.id] <= 720);
+            } catch (e) {
+                return items;
+            }
         }
 
         // Riempie la coda di brani simili. Restituisce 'ok' | 'nokey' | 'badkey' | 'quota' | 'empty' | 'error'
@@ -2479,8 +2363,9 @@ Radical Face - Welcome Home, Son - Orchestral
             if (!key) return 'nokey';
             const exclude = new Set();
             Object.values(appData.playlists).forEach(pl => pl.tracks.forEach(t => { if (t.id) exclude.add(t.id); }));
-            for (let attempt = 0; attempt < 2 && !discovery.queue.length; attempt++) {
-                const q = similarSeedQuery();
+            const known = knownTitleKeys();
+            for (let attempt = 0; attempt < 3 && !discovery.queue.length; attempt++) {
+                const q = similarThemeQuery();
                 if (!q) return 'empty';
                 const url = 'https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoCategoryId=10&videoEmbeddable=true&videoSyndicated=true&maxResults=25'
                     + `&q=${encodeURIComponent(q)}&key=${encodeURIComponent(key)}`;
@@ -2492,9 +2377,11 @@ Radical Face - Welcome Home, Son - Orchestral
                     if (res.status === 400 || res.status === 403) return 'badkey';
                     return 'error';
                 }
-                const items = (data.items || [])
+                let items = (data.items || [])
                     .filter(it => it && it.id && isValidId(it.id.videoId) && !exclude.has(it.id.videoId) && !discovery.played.has(it.id.videoId))
-                    .map(it => ({ id: it.id.videoId, title: decodeHtml((it.snippet && it.snippet.title) || '') || 'Brano simile' }));
+                    .map(it => ({ id: it.id.videoId, title: decodeHtml((it.snippet && it.snippet.title) || '') || 'Brano simile' }))
+                    .filter(it => { const n = normTitle(it.title); return !known.some(k => n.includes(k)); });
+                items = await filterByDuration(items, key);
                 discovery.queue.push(...shuffleArray(items));
             }
             return discovery.queue.length ? 'ok' : 'empty';
@@ -2563,11 +2450,7 @@ Radical Face - Welcome Home, Son - Orchestral
             showToast(`Aggiunto a «${pl.name}»: ${t.title}`);
         }
 
-        function playSimilar(t, fromHistory = false, skipFade = false) {
-            if (!skipFade && fadeOutNeeded()) {
-                fadeOutThen(() => playSimilar(t, fromHistory, true));
-                return;
-            }
+        function playSimilar(t, fromHistory = false) {
             if (discovery.current && !fromHistory) {
                 discovery.history.push(discovery.current);
                 if (discovery.history.length > 30) discovery.history.shift();
@@ -2750,20 +2633,6 @@ Radical Face - Welcome Home, Son - Orchestral
             }, 100);
         }
 
-        // Vero se c'è musica in corso e la dissolvenza è attiva (quindi il cambio brano va sfumato)
-        function fadeOutNeeded() {
-            if (!fadeEnabled || !isPlayerReady || !player || typeof player.getPlayerState !== 'function') return false;
-            return player.getPlayerState() === YT.PlayerState.PLAYING && fadeFactor >= 0.05;
-        }
-
-        // Sfuma il brano attuale e poi esegue il cambio. Un nuovo cambio durante la sfumatura rimpiazza il precedente.
-        function fadeOutThen(action) {
-            clearTimeout(switchTimer);
-            const secs = Math.max(0.3, SWITCH_FADE_SECONDS * fadeFactor);
-            runFade(0, secs);
-            switchTimer = setTimeout(() => { switchTimer = null; action(); }, secs * 1000 + 50);
-        }
-
         // Prima di caricare un nuovo brano: parte in silenzio, poi sale (all'evento PLAYING)
         function prepareFadeIn() {
             if (!fadeEnabled) return;
@@ -2776,7 +2645,7 @@ Radical Face - Welcome Home, Son - Orchestral
 
         // Chiamata ogni mezzo secondo: avvia il fade-out negli ultimi secondi del brano
         function fadeTick(current, total) {
-            if (!fadeEnabled || switchTimer || !isPlayerReady || !player || !(total > 0)) return;
+            if (!fadeEnabled || !isPlayerReady || !player || !(total > 0)) return;
             if (typeof player.getPlayerState !== 'function' || player.getPlayerState() !== YT.PlayerState.PLAYING) return;
             const remaining = total - current;
             if (total >= FADE_SECONDS * 3 && remaining <= FADE_SECONDS) {
@@ -2792,7 +2661,7 @@ Radical Face - Welcome Home, Son - Orchestral
             if (!fadeEnabled) { cancelFade(); pendingFadeIn = false; fadeFactor = 1; fadeTarget = 1; applyVolume(); }
             setToggleStyle('fade', fadeEnabled);
             showToast(fadeEnabled
-                ? `Dissolvenza attiva: ${FADE_SECONDS} secondi a fine brano e a ogni giro del loop; quando cambi brano a mano il brano sfuma in ${SWITCH_FADE_SECONDS} secondi e quello nuovo entra in dissolvenza.`
+                ? `Dissolvenza attiva: ${FADE_SECONDS} secondi di fade-out e fade-in tra un brano e l'altro (o a ogni giro del loop).`
                 : "Dissolvenza disattivata");
         }
 
@@ -2870,7 +2739,7 @@ Radical Face - Welcome Home, Son - Orchestral
             setTimeout(() => {
                 toast.classList.add('opacity-0');
                 setTimeout(() => toast.remove(), 300);
-            }, Math.max(3000, Math.min(9000, message.length * 60)));
+            }, 3000);
         }
     </script>
 </body>
