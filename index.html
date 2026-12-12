@@ -209,10 +209,11 @@
         </div>
 
         <!-- Colonna Destra: Gestione Playlist & Lista Brani -->
-        <div class="md:col-span-7 flex flex-col gap-4">
+        <div class="md:col-span-7 md:relative md:min-h-[720px]">
+        <div class="flex flex-col gap-4 md:absolute md:inset-0">
 
             <!-- Selettore Playlist & Creazione Nuova -->
-            <div class="bg-brave-card rounded-2xl p-4 border border-gray-800 flex flex-col gap-3">
+            <div class="bg-brave-card rounded-2xl p-4 border border-gray-800 flex flex-col gap-3 shrink-0">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div class="relative w-full md:w-auto md:flex-1 md:min-w-[220px]" id="pl-picker">
                         <button type="button" id="pl-picker-btn" onclick="togglePlaylistMenu()" aria-haspopup="listbox" aria-expanded="false"
@@ -257,7 +258,7 @@
             </div>
 
             <!-- Lista Brani della Playlist Attiva -->
-            <div class="bg-brave-card rounded-2xl border border-gray-800 flex-1 flex flex-col overflow-hidden min-h-[380px]">
+            <div class="bg-brave-card rounded-2xl border border-gray-800 flex-1 flex flex-col overflow-hidden min-h-[380px] md:min-h-0">
                 <div class="px-5 py-3.5 border-b border-gray-800 flex flex-wrap items-center justify-between gap-2 bg-gray-900/40">
                     <span class="text-xs font-semibold uppercase tracking-wider text-gray-400" id="track-count">0 Brani</span>
                     <div class="flex flex-wrap items-center gap-2">
@@ -296,10 +297,11 @@
                 <div id="suggestions-box" class="hidden border-b border-gray-800 px-5 py-2.5 bg-gray-900/20"></div>
 
                 <!-- Contenitore Scrollabile dei Brani -->
-                <div id="tracks-list" class="divide-y divide-gray-800/60 overflow-y-auto max-h-[500px] flex-1">
+                <div id="tracks-list" class="divide-y divide-gray-800/60 overflow-y-auto max-h-[500px] md:max-h-none flex-1 min-h-0">
                     <!-- I brani verranno iniettati qui via JS -->
                 </div>
             </div>
+        </div>
         </div>
     </main>
 
@@ -1546,6 +1548,12 @@ Radical Face - Welcome Home, Son - Orchestral
             let msg = toAdd.length === 1 ? "Brano aggiunto con successo!" : `${toAdd.length} brani aggiunti!`;
             if (toAdd.length === 0) msg = "Nessun brano nuovo da aggiungere.";
             if (duplicates) msg += ` (${duplicates} già present${duplicates === 1 ? 'e' : 'i'})`;
+            const elsewhere = toAdd.map(id => ({ id, names: playlistsWithTrack(id).filter(n => n !== (appData.playlists[currentPlaylist.id] || {}).name) }))
+                .filter(x => x.names.length);
+            if (elsewhere.length) {
+                const names = [...new Set(elsewhere.flatMap(x => x.names))].slice(0, 3).map(n => `«${n}»`).join(', ');
+                msg += ` — ${elsewhere.length === 1 ? 'era già in' : elsewhere.length + ' erano già in'} ${names}`;
+            }
             if (invalid) msg += ` (${invalid} link non valid${invalid === 1 ? 'o' : 'i'})`;
             showToast(msg, toAdd.length ? "info" : "error");
         }
@@ -1563,6 +1571,7 @@ Radical Face - Welcome Home, Son - Orchestral
             const activeCat = active ? plCategory(active) : null;
 
             renderPlaylistMenu(all, active);
+            refreshPromptNotes();
 
             // Barra categorie (cambio scena rapido)
             catBar.innerHTML = '';
@@ -2484,6 +2493,16 @@ Radical Face - Welcome Home, Son - Orchestral
             return out.join(' ').trim();
         }
 
+        // In quali playlist c'è già questo video?
+        function playlistsWithTrack(id) {
+            return Object.values(appData.playlists).filter(pl => pl.tracks.some(t => t.id === id)).map(pl => pl.name);
+        }
+        function inPlaylistsNote(id) {
+            const names = playlistsWithTrack(id);
+            if (!names.length) return '';
+            return 'Già in ' + names.slice(0, 3).map(n => `«${n}»`).join(', ') + (names.length > 3 ? ` e altre ${names.length - 3}` : '');
+        }
+
         function fmtDur(sec) {
             if (!(sec >= 0)) return '';
             const m = Math.floor(sec / 60), r = Math.floor(sec % 60);
@@ -2553,7 +2572,8 @@ Radical Face - Welcome Home, Son - Orchestral
                 discovery.prompt = { q, next: r.next, label };
                 discovery.fromPlaylistId = appData.activePlaylistId || discovery.fromPlaylistId;
                 playSimilar(first);
-                setPromptStatus(`In riproduzione dal primo risultato di «${q}». Altri risultati:`);
+                const firstNote = inPlaylistsNote(first.id);
+                setPromptStatus(`In riproduzione dal primo risultato di «${q}»${firstNote ? ' — ' + firstNote.charAt(0).toLowerCase() + firstNote.slice(1) : ''}. Altri risultati:`);
                 renderPromptResults(r.items.slice(1, 9));
             } catch (e) {
                 setPromptStatus("Non riesco a cercare su YouTube (connessione?).");
@@ -2562,11 +2582,31 @@ Radical Face - Welcome Home, Son - Orchestral
             }
         }
 
+        // Aggiorna nota "già in…" e tasto ＋ di ogni risultato (dopo un'aggiunta o un cambio di playlist)
+        function refreshPromptNotes() {
+            const active = getActivePlaylist();
+            document.querySelectorAll('#prompt-results > div[data-id]').forEach(row => {
+                const id = row.dataset.id;
+                const note = row.querySelector('[data-role="note"]');
+                const add = row.querySelector('[data-role="add"]');
+                const text = inPlaylistsNote(id);
+                if (note) { note.textContent = text; note.classList.toggle('hidden', !text); }
+                const inActive = !!(active && active.tracks.some(t => t.id === id));
+                if (add) {
+                    add.disabled = inActive;
+                    add.textContent = inActive ? '✓' : '＋';
+                    add.classList.toggle('opacity-60', inActive);
+                    add.title = inActive ? `Già in «${active.name}»` : 'Aggiungi alla playlist aperta';
+                }
+            });
+        }
+
         function renderPromptResults(items) {
             const box = document.getElementById('prompt-results');
             box.innerHTML = '';
             items.forEach(it => {
                 const row = document.createElement('div');
+                row.dataset.id = it.id;
                 row.className = 'flex items-center gap-2 bg-brave-dark/60 rounded-xl px-2.5 py-1.5';
                 const play = document.createElement('button');
                 play.type = 'button'; play.textContent = '▶';
@@ -2577,32 +2617,41 @@ Radical Face - Welcome Home, Son - Orchestral
                 info.className = 'flex-1 min-w-0';
                 const t1 = document.createElement('div'); t1.className = 'text-xs text-white truncate'; t1.textContent = it.title;
                 const t2 = document.createElement('div'); t2.className = 'text-[11px] text-gray-500 truncate'; t2.textContent = [it.channel, fmtDur(it.dur)].filter(Boolean).join(' · ');
-                info.appendChild(t1); info.appendChild(t2);
+                const t3 = document.createElement('div'); t3.dataset.role = 'note'; t3.className = 'hidden text-[11px] text-brave-orange truncate';
+                info.appendChild(t1); info.appendChild(t2); info.appendChild(t3);
                 const add = document.createElement('button');
-                add.type = 'button'; add.textContent = '＋';
+                add.type = 'button'; add.dataset.role = 'add'; add.textContent = '＋';
                 add.className = 'shrink-0 w-9 h-9 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-200 text-sm font-semibold transition';
                 add.title = 'Aggiungi alla playlist aperta'; add.setAttribute('aria-label', 'Aggiungi alla playlist');
                 add.onclick = () => {
                     const pl = getActivePlaylist();
                     if (!pl) { showToast("Apri prima una playlist.", "error"); return; }
-                    if (pushTrackToPlaylist(it, pl)) { add.textContent = '✓'; add.disabled = true; add.classList.add('opacity-60'); }
+                    pushTrackToPlaylist(it, pl);
                 };
                 row.appendChild(play); row.appendChild(info); row.appendChild(add);
                 box.appendChild(row);
             });
+            refreshPromptNotes();
         }
 
         // Mostra il tasto "aggiungi" solo mentre suona un brano simile (e non ancora aggiunto)
         function updateAddSimilarBtn() {
             const show = discovery.active && !!discovery.current;
-            const added = show && discovery.added.has(discovery.current.id);
+            const cur = show ? discovery.current : null;
+            const target = show ? (appData.playlists[discovery.fromPlaylistId] || getActivePlaylist()) : null;
+            const inTarget = !!(cur && target && target.tracks.some(x => x.id === cur.id));
+            const justAdded = !!(cur && discovery.added.has(cur.id));
+            const added = inTarget || justAdded;
+            const note = cur ? inPlaylistsNote(cur.id) : '';
             document.querySelectorAll('[data-role="add-similar"]').forEach(b => {
                 b.classList.toggle('hidden', !show);
-                b.disabled = !!added;
-                b.classList.toggle('opacity-60', !!added);
-                b.classList.toggle('cursor-default', !!added);
+                b.disabled = added;
+                b.classList.toggle('opacity-60', added);
+                b.classList.toggle('cursor-default', added);
                 const footer = b.closest('footer');
-                b.textContent = added ? (footer ? '✓' : '✓ Aggiunto') : (footer ? '＋' : '＋ Aggiungi alla playlist');
+                b.textContent = added ? (footer ? '✓' : (inTarget && !justAdded ? '✓ Già nella playlist' : '✓ Aggiunto'))
+                                      : (footer ? '＋' : '＋ Aggiungi alla playlist');
+                b.title = note || 'Aggiungi questo brano alla playlist da cui sei partito';
             });
         }
 
@@ -2629,6 +2678,7 @@ Radical Face - Welcome Home, Son - Orchestral
             renderPlaylistsUI();
             renderTracks();
             updateAddSimilarBtn();
+            refreshPromptNotes();
             showToast(`Aggiunto a «${pl.name}»: ${t.title}`);
             return true;
         }
@@ -2652,6 +2702,11 @@ Radical Face - Welcome Home, Son - Orchestral
             document.getElementById('player-placeholder').classList.add('hidden');
             const ext = document.getElementById('external-yt-link');
             if (ext) ext.classList.add('hidden');
+            const knownNote = inPlaylistsNote(t.id);
+            if (knownNote) {
+                document.getElementById('current-playlist-badge').textContent += ' · ' + knownNote;
+                showToast(knownNote + '.');
+            }
             updateProgressUI(0, 0);
             updateMediaSession({ id: t.id, title: t.title }, null);
 
