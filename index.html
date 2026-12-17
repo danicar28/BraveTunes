@@ -665,6 +665,7 @@
             { id: 'investigazione', label: 'Investigazione', emoji: '🕯️' },
             { id: 'felice',         label: 'Allegra',        emoji: '🎉' },
             { id: 'triste',         label: 'Triste',         emoji: '🥀' },
+            { id: 'ambienti',       label: 'Ambienti',       emoji: '🌲' },
             { id: 'altro',          label: 'Altre',          emoji: '📁' }
         ];
 
@@ -735,7 +736,52 @@
         const RESOLVED = {};
         // RESOLVED_END
 
+        // Ambienti sonori da loop, senza musica (video YouTube scelti dai titoli e dalle descrizioni:
+        // se uno non parte o contiene musica, sostituiscilo con ✏️ o cercane un altro con «Cerca musica con una descrizione»).
+        const AMB = {
+            taverna: ["_P2O9ZXpKD8", "Taverna medievale", "Medieval Fantasy Tavern Ambience No Music - Cozy Fireplace Sounds & Chatter"],
+            mercato: ["USQ_HtP0XYM", "Mercato medievale", "Medieval Market Ambience No Music - Fantasy Town Marketplace Sounds"],
+            citta: ["_52K0E_gNY0", "Città medievale", "Medieval City | Realistic Ambience | 1 Hour"],
+            villaggio: ["ugLwYV1GSvo", "Villaggio tra le montagne", "Fantasy Medieval Town Ambience | 45 minutes"],
+            carretto: ["-bP2oZy9Kjg", "Viaggio in carretto", "RPG | D&D Ambience - Horse Cart"],
+            foresta: ["AGgE5GtSRK8", "Foresta di giorno", "Forest | D&D/TTRPG Ambience | 1 Hour"],
+            foresta_fatata: ["I3vIPpwz9As", "Foresta fatata", "Faerie Forest (no music) | Relaxing Medieval Fantasy Ambience"],
+            fiume: ["RvAFH6hXnpU", "Fiume", "1 Hour of Healing River Sounds (No Music)"],
+            palude: ["ersQr2kySA4", "Palude nebbiosa", "Skyrim Foggy Swamp Ambience (No Music)"],
+            accampamento: ["I5mGRlv7MBU", "Accampamento di notte", "Deep Forest Campfire at Night"],
+            caverna: ["PpC3mSaIX_o", "Caverna", "Cave Ambience (dark cave, howling wind, bats, dripping water)"],
+            dungeon: ["lOSfI_zhJzk", "Dungeon", "Cave & Dungeon Ambience"],
+            mare: ["4W2EfqdOmiI", "Costa e mare", "On The Shore | Sea Ambience | 1 Hour"],
+            porto: ["0GCSMvtuUyU", "Porto dei pirati", "Pirate Village Ambience with Ocean Waves, Creaky Ship, Seagulls (No Music)"],
+            nave: ["O7X0kMKWd6Q", "Nave a vela", "Relaxing Pirate Ship Sailing Ambience - 3 hrs of Ocean Waves & Wooden Creaks"],
+            pioggia: ["VZJX232eTcQ", "Pioggia forte", "Rain Sounds for Sleeping - Heavy Rain & Thunderstorm (no music)"],
+            temporale: ["B7PQv77VmSw", "Temporale violento", "RPG | D&D Ambience - Violent Storm"],
+            deserto: ["tdFm8cQKINw", "Deserto (vento)", "Desert Wind Blowing Across Sand - 8 hours"],
+            neve: ["rlAZfQZhpNE", "Tormenta di neve", "Winter Blizzard Storm Ambience in Snowy Mountains"],
+        };
+        const A = (key) => ({ id: AMB[key][0], title: AMB[key][1], ytTitle: AMB[key][2], addedAt: 0 });
+
         const DEFAULT_PLAYLISTS = [
+            {
+                id: 'def_amb_insediamenti', category: 'ambienti', name: 'Insediamenti',
+                tracks: [A('taverna'), A('mercato'), A('citta'), A('villaggio')]
+            },
+            {
+                id: 'def_amb_natura', category: 'ambienti', name: 'Natura',
+                tracks: [A('foresta'), A('foresta_fatata'), A('fiume'), A('palude'), A('accampamento'), A('deserto')]
+            },
+            {
+                id: 'def_amb_sottoterra', category: 'ambienti', name: 'Sottoterra',
+                tracks: [A('caverna'), A('dungeon')]
+            },
+            {
+                id: 'def_amb_mare', category: 'ambienti', name: 'Mare e navi',
+                tracks: [A('mare'), A('porto'), A('nave')]
+            },
+            {
+                id: 'def_amb_viaggio_meteo', category: 'ambienti', name: 'Viaggio e meteo',
+                tracks: [A('carretto'), A('pioggia'), A('temporale'), A('neve')]
+            },
             {
                 id: 'def_calma_riposo', category: 'calma', name: 'Riposo al campo',
                 tracks: [B('nightsong'), B('dreamWalk'), B('washDreams'), B('downRiver'), B('songBalduran'), ...L(`
@@ -1037,7 +1083,7 @@ Radical Face - Welcome Home, Son - Orchestral
         // Versione dei default: aumentala quando aggiungi NUOVE playlist predefinite.
         // Chi ha già quella versione non riceve nulla di nuovo; chi ne ha una più vecchia
         // riceve solo le playlist mancanti. Le playlist esistenti non vengono mai toccate.
-        const DEFAULTS_VERSION = 2;
+        const DEFAULTS_VERSION = 3;
 
         // Playlist "Felice" della versione 1: se non le hai mai toccate vengono unite in "Allegra"
         const V1_FELICE = {
@@ -1226,7 +1272,7 @@ Radical Face - Welcome Home, Son - Orchestral
                 });
             }
 
-            if ((data.defaultsVersion || 0) < DEFAULTS_VERSION) {
+            if ((data.defaultsVersion || 0) < 2) {
                 // v1 -> v2: "Felice" diventa "Allegra" (le vecchie due playlist, se intatte, vengono unite lì)
                 Object.keys(V1_FELICE).forEach(id => {
                     const pl = data.playlists[id];
@@ -1246,9 +1292,17 @@ Radical Face - Welcome Home, Son - Orchestral
                         appendMissingTracks(data.playlists[def.id], def.tracks);
                     }
                 });
-                data.defaultsVersion = DEFAULTS_VERSION;
                 changed = true;
             }
+            // v2 -> v3: arrivano le playlist di ambienti sonori (solo quelle nuove: i brani che hai tolto alle altre restano tolti)
+            if ((data.defaultsVersion || 0) < 3) {
+                DEFAULT_PLAYLISTS.filter(def => def.category === 'ambienti').forEach(def => {
+                    if (data.deletedDefaults.includes(def.id) || data.playlists[def.id]) return;
+                    data.playlists[def.id] = defaultPlaylistCopy(def);
+                });
+                changed = true;
+            }
+            if ((data.defaultsVersion || 0) < DEFAULTS_VERSION) { data.defaultsVersion = DEFAULTS_VERSION; changed = true; }
 
             // Playlist attiva sempre valida
             if (!data.activePlaylistId || !data.playlists[data.activePlaylistId]) {
@@ -1441,8 +1495,8 @@ Radical Face - Welcome Home, Son - Orchestral
                     setTimeout(() => { if (!userPaused && player && document.hidden) player.playVideo(); }, 300);
                 }
             } else if (event.data === YT.PlayerState.ENDED) {
-                if (isLoopSingle && currentTrackIndex !== -1) {
-                    // Riavvia subito lo stesso brano in loop continuo
+                if ((isLoopSingle || isAmbientPlaying()) && currentTrackIndex !== -1) {
+                    // Riavvia subito lo stesso brano in loop continuo (gli ambienti sono sempre in loop)
                     if (fadeEnabled) { cancelFade(); fadeFactor = 0; fadeTarget = 1; applyVolume(); }
                     player.seekTo(0);
                     player.playVideo();
@@ -2146,6 +2200,12 @@ Radical Face - Welcome Home, Son - Orchestral
             lucide.createIcons();
         }
 
+        // Le playlist della categoria «Ambienti» ripartono da sole quando finiscono
+        function isAmbientPlaying() {
+            const pl = getPlayingPlaylist();
+            return !!pl && plCategory(pl) === 'ambienti';
+        }
+
         function isPlayable(t) { return !!t && isValidId(t.id) && !brokenIds.has(t.id); }
 
         function playTrack(index, playlistId = appData.activePlaylistId) {
@@ -2168,7 +2228,7 @@ Radical Face - Welcome Home, Son - Orchestral
             document.getElementById('current-track-title').textContent = track.title;
             document.getElementById('footer-title').textContent = track.title;
             document.getElementById('audio-overlay-title').textContent = track.title;
-            document.getElementById('current-playlist-badge').textContent = `Playlist: ${fullLabel(playlist)}`;
+            document.getElementById('current-playlist-badge').textContent = `Playlist: ${fullLabel(playlist)}` + (plCategory(playlist) === 'ambienti' ? ' · 🔁 in loop' : '');
             document.getElementById('player-placeholder').classList.add('hidden');
             updateProgressUI(0, 0);
             updateMediaSession(track, playlist);
@@ -2436,6 +2496,7 @@ Radical Face - Welcome Home, Son - Orchestral
             investigazione: ['mystery investigation suspense', 'detective noir tension', 'eerie mystery', 'investigation dark ambient'],
             felice:         ['cheerful lighthearted fantasy', 'happy folk fantasy', 'joyful medieval', 'playful fantasy'],
             triste:         ['sad melancholic emotional', 'sorrowful fantasy', 'tragic emotional orchestral', 'mournful fantasy'],
+            ambienti:       ['fantasy ambience no music', 'RPG ambience soundscape no music', 'D&D ambience no music'],
             altro:          ['fantasy ambient', 'fantasy atmospheric', 'medieval fantasy']
         };
         // Se il nome della playlist contiene una di queste radici, aggiunge il tema corrispondente
